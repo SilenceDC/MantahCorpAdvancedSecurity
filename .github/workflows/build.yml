@@ -40,6 +40,17 @@ jobs:
           test -f MantahCorpTechnology/build.gradle
           test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
+      - name: Publish extracted source for development
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B extracted-source
+          git add MantahCorpTechnology
+          git commit -m "Expose extracted Mantah Corp source for development"
+          git push --force origin extracted-source
+
       - name: Apply GeckoLib 4.9.5 compatibility fix
         run: |
           sed -i '/GeckoLib/d' MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
