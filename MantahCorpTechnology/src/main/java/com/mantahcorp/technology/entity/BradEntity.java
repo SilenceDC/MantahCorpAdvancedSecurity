@@ -50,6 +50,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private int sleepOrderTicks;
     private int lastOwnerNoticeTick;
     private UUID lastPatrolScanTarget;
+    private Vec3 lastNavigationTarget;
+    private int lastNavigationRefreshTick;
 
     public enum Order { FOLLOW, PATROL, RETURN_TO_DOCK, HOLD, SLEEP_TARGET }
 
@@ -240,10 +242,20 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         Player owner = serverLevel.getPlayerByUUID(this.ownerUuid);
         if (owner == null || !owner.isAlive()) return;
         double distance = this.distanceToSqr(owner);
-        if (distance > 7.0D && this.tickCount % 8 == 0) {
-            this.getNavigation().moveTo(owner, 1.18D);
+        if (distance > 7.0D) {
+            // Rebuilding an A* path every eight ticks is needlessly expensive in an
+            // integrated client. Refresh only when the owner has moved materially or
+            // the current path has ended/staled.
+            boolean targetMoved = this.lastNavigationTarget == null
+                    || owner.position().distanceToSqr(this.lastNavigationTarget) > 6.25D;
+            if (this.getNavigation().isDone() || targetMoved || this.tickCount - this.lastNavigationRefreshTick >= 40) {
+                this.getNavigation().moveTo(owner, 1.18D);
+                this.lastNavigationTarget = owner.position();
+                this.lastNavigationRefreshTick = this.tickCount;
+            }
         } else if (distance < 3.2D) {
             this.getNavigation().stop();
+            this.lastNavigationTarget = null;
         }
     }
 
@@ -335,11 +347,18 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
         double distance = this.distanceToSqr(target);
         if (distance > 100.0D || !this.hasLineOfSight(target)) {
-            if (this.tickCount % 6 == 0) this.getNavigation().moveTo(target, 1.12D);
+            boolean targetMoved = this.lastNavigationTarget == null
+                    || target.position().distanceToSqr(this.lastNavigationTarget) > 4.0D;
+            if (this.getNavigation().isDone() || targetMoved || this.tickCount - this.lastNavigationRefreshTick >= 30) {
+                this.getNavigation().moveTo(target, 1.12D);
+                this.lastNavigationTarget = target.position();
+                this.lastNavigationRefreshTick = this.tickCount;
+            }
             return;
         }
 
         this.getNavigation().stop();
+        this.lastNavigationTarget = null;
         this.lookAt(target, 30.0F, 30.0F);
         this.sleepOrderTicks++;
         if (this.sleepOrderTicks % 4 == 0) {
