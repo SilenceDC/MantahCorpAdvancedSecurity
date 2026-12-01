@@ -25,6 +25,7 @@ public final class CommandTabletScreen extends Screen {
     private int top;
     private EditBox routeName;
     private int lastRouteCount = -1;
+    private boolean initializedSelection;
 
     public CommandTabletScreen() {
         super(Component.literal("Mantah Corp Command Tablet"));
@@ -35,7 +36,10 @@ public final class CommandTabletScreen extends Screen {
         this.left = (this.width - PANEL_W) / 2;
         this.top = (this.height - PANEL_H) / 2;
         refreshBrads();
-        if (selectedId < 0 && !brads.isEmpty()) selectedId = brads.get(0).getId();
+        if (!initializedSelection) {
+            if (!brads.isEmpty()) selectedId = brads.get(0).getId();
+            initializedSelection = true;
+        }
         addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose())
                 .bounds(left + PANEL_W - 25, top + 7, 18, 18).build());
 
@@ -87,7 +91,7 @@ public final class CommandTabletScreen extends Screen {
         addButton("Clear", left + 412, controlsY, 63, () -> runSelected("clear " + selectedId));
 
         addButton("Save name", left + 170, controlsY + 25, 82, () -> {
-            if (selectedId >= 0) run("rename " + selectedId + " " + StringArgumentType.escapeIfRequired(routeName.getValue()));
+            run("rename " + selectedId + " " + StringArgumentType.escapeIfRequired(routeName.getValue()));
         });
         addButton("Make / Assign Patrol", left + 258, controlsY + 25, 217, () -> run("patrol " + selectedId));
 
@@ -155,7 +159,10 @@ public final class CommandTabletScreen extends Screen {
         super.tick();
         BradEntity selected = selectedBrad();
         int count = selected == null ? -1 : selected.getPatrolWaypointCount();
-        if (selected != null && count != lastRouteCount) rebuild();
+        if (selected != null && count != lastRouteCount) {
+            selectedWaypoint = Math.min(selectedWaypoint, Math.max(0, count - 1));
+            rebuild();
+        }
     }
 
     @Override
