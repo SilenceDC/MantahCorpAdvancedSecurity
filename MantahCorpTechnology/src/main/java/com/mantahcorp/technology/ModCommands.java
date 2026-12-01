@@ -61,7 +61,7 @@ public final class ModCommands {
                         return 0;
                     }
                     return brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.addPatrolWaypoint(pos, player));
-                })))))
+                }))))))
             .then(Commands.literal("clear").then(Commands.argument("id", IntegerArgumentType.integer())
                 .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.clearPatrolWaypoints(c.getSource().getPlayer())))))
             .then(Commands.literal("remove").then(Commands.argument("id", IntegerArgumentType.integer())
