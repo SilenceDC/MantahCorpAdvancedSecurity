@@ -3,7 +3,7 @@ name: Build Mantah Corp Mod
 on:
   push:
     paths:
-      - "mantahcorp-src.zip.gz.b64"
+      - "MantahCorpAdvancedSecurity_BuildReady_Source.zip"
   workflow_dispatch:
 
 permissions:
@@ -18,34 +18,25 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle 9.2.1
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.2.1"
 
-      - name: Decode and extract mod source
+      - name: Extract mod source
         run: |
-          test -f mantahcorp-src.zip.gz.b64
-          base64 --decode mantahcorp-src.zip.gz.b64 > /tmp/mantahcorp-src.zip.gz
-          gzip --decompress --stdout /tmp/mantahcorp-src.zip.gz > /tmp/mantahcorp-src.zip
-          unzip -q /tmp/mantahcorp-src.zip -d .
+          test -f MantahCorpAdvancedSecurity_BuildReady_Source.zip
+          unzip -q MantahCorpAdvancedSecurity_BuildReady_Source.zip -d .
           test -f MantahCorpTechnology/build.gradle
           test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
-      - name: Validate source resources
-        run: |
-          python3 - <<'PY'
-          import json, pathlib
-          root = pathlib.Path("MantahCorpTechnology/src/main/resources")
-          for path in root.rglob("*.json"):
-              json.loads(path.read_text(encoding="utf-8"))
-          print("All JSON resources parsed successfully.")
-          PY
+      - name: Validate resources
+        run: python3 MantahCorpTechnology/tools/validate_project.py
 
       - name: Build mod JAR
         working-directory: MantahCorpTechnology
