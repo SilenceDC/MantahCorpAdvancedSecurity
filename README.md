@@ -6,7 +6,7 @@ This repository contains the GitHub Actions build for the Mantah Corp Technology
 
 ## One-time source upload
 
-1. Download the source archive: [MantahCorpAdvancedSecurity_BuildReady_Source.zip](https://github.com/SilenceDC/MantahCorpAdvancedSecurity).
+1. Download `MantahCorpAdvancedSecurity_BuildReady_Source.zip` from the ChatGPT conversation where the source project was provided.
 2. In this repository, select **Add file → Upload files**.
 3. Upload `MantahCorpAdvancedSecurity_BuildReady_Source.zip` to the repository root and commit it to `main`.
 
