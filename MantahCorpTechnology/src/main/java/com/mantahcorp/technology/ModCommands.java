@@ -32,11 +32,11 @@ public final class ModCommands {
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("mctech")
             .then(Commands.literal("follow").then(Commands.argument("id", IntegerArgumentType.integer())
-                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), BradEntity::commandFollow))))
+                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandFollow(c.getSource().getPlayer())))))
             .then(Commands.literal("hold").then(Commands.argument("id", IntegerArgumentType.integer())
-                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), BradEntity::commandHold))))
+                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandHold(c.getSource().getPlayer())))))
             .then(Commands.literal("patrol").then(Commands.argument("id", IntegerArgumentType.integer())
-                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), BradEntity::commandPatrol))))
+                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandPatrol(c.getSource().getPlayer())))))
             .then(Commands.literal("recall").then(Commands.argument("id", IntegerArgumentType.integer())
                 .executes(c -> {
                     Player player = c.getSource().getPlayerOrException();
@@ -74,7 +74,7 @@ public final class ModCommands {
                     brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"),
                         b -> b.movePatrolWaypoint(IntegerArgumentType.getInteger(c, "from"), IntegerArgumentType.getInteger(c, "to"), c.getSource().getPlayer())))))))
             .then(Commands.literal("returndock").then(Commands.argument("id", IntegerArgumentType.integer())
-                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), BradEntity::commandReturnToDock)))
+                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandReturnToDock(c.getSource().getPlayer()))))
             .then(Commands.literal("recalldrones").executes(c -> recallDrones(c.getSource())))
             .then(Commands.literal("deploydrones").executes(c -> deployDrones(c.getSource())));
         event.getDispatcher().register(root);
