@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "source-parts/*.b64"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
@@ -38,6 +39,11 @@ jobs:
           unzip -q /tmp/mantahcorp-source.zip -d .
           test -f MantahCorpTechnology/build.gradle
           test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
+
+      - name: Apply GeckoLib 4.9.5 compatibility fix
+        run: |
+          sed -i '/import software\\.bernie\\.geckolib\\.GeckoLib;/d; /GeckoLib\\.initialize();/d' MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
+          ! grep -n "GeckoLib.initialize" MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
       - name: Validate resources
         run: python3 MantahCorpTechnology/tools/validate_project.py
