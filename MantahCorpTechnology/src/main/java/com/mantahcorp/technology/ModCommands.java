@@ -16,6 +16,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.HashSet;
@@ -101,10 +102,12 @@ public final class ModCommands {
                 player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D), d -> player.getUUID().equals(d.getOwnerUuid()));
         Set<UUID> groups = new HashSet<>();
         for (CaptureDroneEntity drone : drones) if (drone.getGroupUuid() != null) groups.add(drone.getGroupUuid());
+        Set<UUID> released = new HashSet<>();
         for (CaptureDroneEntity drone : drones) {
-            if (drone.getGroupUuid() != null && drone.getTargetUuid() != null)
-                CaptureDroneEntity.releaseGroup(level, drone.getGroupUuid(), drone.getTargetUuid());
-            else drone.discard();
+            if (drone.getGroupUuid() != null && drone.getTargetUuid() != null) {
+                if (released.add(drone.getGroupUuid()))
+                    CaptureDroneEntity.releaseGroup(level, drone.getGroupUuid(), drone.getTargetUuid());
+            } else drone.discard();
         }
         player.sendSystemMessage(net.minecraft.network.chat.Component.literal("MANTAH CORP: Recalled " + drones.size() + " containment drone(s) across " + groups.size() + " squad(s)."));
         return drones.size();
