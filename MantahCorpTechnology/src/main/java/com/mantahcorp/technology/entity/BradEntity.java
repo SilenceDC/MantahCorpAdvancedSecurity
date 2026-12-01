@@ -42,6 +42,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private BlockPos patrolAnchor;
     private final List<BlockPos> patrolWaypoints = new ArrayList<>();
     private int patrolWaypointIndex;
+    private String patrolName = "Unnamed Patrol";
     private int patrolWaypointTicks;
     private BlockPos dockPosition;
     private Order order = Order.FOLLOW;
@@ -79,6 +80,33 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public UUID getOwnerUuid() { return this.ownerUuid; }
+    public String getPatrolName() { return this.patrolName; }
+    public int getPatrolWaypointCount() { return this.patrolWaypoints.size(); }
+    public int getPatrolWaypointIndex() { return this.patrolWaypointIndex; }
+    public List<BlockPos> getPatrolWaypoints() { return List.copyOf(this.patrolWaypoints); }
+    public String getOrderName() { return this.order.name(); }
+    public void setPatrolName(String name, Player player) {
+        if (!this.isOwnedBy(player)) return;
+        this.patrolName = name == null || name.isBlank() ? "Unnamed Patrol" : name.substring(0, Math.min(32, name.length()));
+        this.messageOwner(player, "BRAD-X: ROUTE NAMED \"" + this.patrolName + "\".");
+    }
+    public void removePatrolWaypoint(int index, Player player) {
+        if (!this.isOwnedBy(player) || index < 0 || index >= this.patrolWaypoints.size()) return;
+        this.patrolWaypoints.remove(index);
+        if (this.patrolWaypoints.isEmpty()) this.patrolWaypointIndex = 0;
+        else this.patrolWaypointIndex = Math.floorMod(this.patrolWaypointIndex, this.patrolWaypoints.size());
+        this.getNavigation().stop();
+        this.messageOwner(player, "BRAD-X: WAYPOINT " + (index + 1) + " REMOVED.");
+    }
+    public void movePatrolWaypoint(int from, int to, Player player) {
+        if (!this.isOwnedBy(player) || from < 0 || from >= this.patrolWaypoints.size()
+                || to < 0 || to >= this.patrolWaypoints.size()) return;
+        BlockPos waypoint = this.patrolWaypoints.remove(from);
+        this.patrolWaypoints.add(to, waypoint);
+        this.patrolWaypointIndex = 0;
+        this.getNavigation().stop();
+        this.messageOwner(player, "BRAD-X: WAYPOINT ORDER UPDATED.");
+    }
 
     public boolean isOwnedBy(Player player) {
         return this.ownerUuid != null && this.ownerUuid.equals(player.getUUID());
@@ -374,6 +402,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("MCPatrolWaypointIndex", this.patrolWaypointIndex);
         if (this.dockPosition != null) tag.putLong("MCDockPosition", this.dockPosition.asLong());
         tag.putString("MCOrder", this.order.name());
+        tag.putString("MCPatrolName", this.patrolName);
         tag.putInt("MCBatteryTicks", this.batteryTicks);
         tag.putInt("MCSleepOrderTicks", this.sleepOrderTicks);
         if (this.lastPatrolScanTarget != null) tag.putUUID("MCLastPatrolScanTarget", this.lastPatrolScanTarget);
@@ -395,6 +424,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                 : Math.floorMod(tag.getInt("MCPatrolWaypointIndex"), this.patrolWaypoints.size());
         this.dockPosition = tag.contains("MCDockPosition") ? BlockPos.of(tag.getLong("MCDockPosition")) : null;
         this.order = tag.contains("MCOrder") ? parseOrder(tag.getString("MCOrder")) : Order.FOLLOW;
+        this.patrolName = tag.contains("MCPatrolName") ? tag.getString("MCPatrolName") : "Unnamed Patrol";
         this.batteryTicks = tag.contains("MCBatteryTicks") ? tag.getInt("MCBatteryTicks") : 24_000;
         this.sleepOrderTicks = tag.getInt("MCSleepOrderTicks");
         this.lastPatrolScanTarget = tag.hasUUID("MCLastPatrolScanTarget") ? tag.getUUID("MCLastPatrolScanTarget") : null;
