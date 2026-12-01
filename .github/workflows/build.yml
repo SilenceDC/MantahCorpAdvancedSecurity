@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -40,16 +40,16 @@ jobs:
           test -f MantahCorpTechnology/build.gradle
           test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
-      - name: Publish extracted source for development
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check out editable development source
+        uses: actions/checkout@v4
+        with:
+          ref: extracted-source
+          path: development-source
+
+      - name: Use edited development source
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B extracted-source
-          git add MantahCorpTechnology
-          git commit -m "Expose extracted Mantah Corp source for development"
-          git push --force origin extracted-source
+          rm -rf MantahCorpTechnology
+          cp -R development-source/MantahCorpTechnology ./MantahCorpTechnology
 
       - name: Apply GeckoLib 4.9.5 compatibility fix
         run: |
@@ -59,6 +59,7 @@ jobs:
       - name: Validate resources
         run: python3 MantahCorpTechnology/tools/validate_project.py
 
+      # Build latest edited branch with NeoForge-safe tablet opening.
       - name: Build mod JAR
         working-directory: MantahCorpTechnology
         run: gradle --no-daemon clean build
