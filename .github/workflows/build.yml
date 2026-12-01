@@ -42,7 +42,7 @@ jobs:
 
       - name: Apply GeckoLib 4.9.5 compatibility fix
         run: |
-          sed -i '/import software\\.bernie\\.geckolib\\.GeckoLib;/d; /GeckoLib\\.initialize();/d' MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
+          sed -i '/GeckoLib/d' MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
           ! grep -n "GeckoLib.initialize" MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
       - name: Validate resources
