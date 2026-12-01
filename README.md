@@ -2,24 +2,19 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.267 · Java 21
 
-This repository contains the GitHub Actions build for the Mantah Corp Technology mod targeting the supplied Dinosaur Park modpack.
+This repository contains the Mantah Corp Technology mod build targeting the supplied Dinosaur Park modpack.
 
-## One-time source upload
-
-1. Download `MantahCorpAdvancedSecurity_BuildReady_Source.zip` from the ChatGPT conversation where the source project was provided.
-2. In this repository, select **Add file → Upload files**.
-3. Upload `MantahCorpAdvancedSecurity_BuildReady_Source.zip` to the repository root and commit it to `main`.
-
-That upload automatically starts the build workflow.
-
-## Download the compiled JAR
+## Build and download
 
 1. Open the **Actions** tab.
-2. Select the latest **Build Mantah Corp Mod** run.
-3. When it succeeds, download the artifact named `mantahcorptech-0.1.0-alpha1`.
-4. Extract the artifact ZIP. Inside is `mantahcorptech-0.1.0-alpha1.jar`.
+2. Select **Build Mantah Corp Mod**.
+3. Choose **Run workflow** and run it from `main` (source parts are maintained in `source-parts/`).
+4. Open the completed run and download the artifact named `mantahcorptech-0.1.0-alpha1`.
+5. Extract the artifact ZIP. Inside is `mantahcorptech-0.1.0-alpha1.jar`.
 
-Do not upload the source ZIP or the Actions artifact ZIP to Modrinth as a mod. Upload only the compiled `.jar`.
+The workflow reassembles the compressed source archive, validates the resources, builds with Gradle 9.2.1 / Java 21, and uploads the compiled JAR.
+
+Do not upload the source chunks or the Actions artifact ZIP to Modrinth as a mod. Upload only the compiled `.jar`.
 
 ## Target dependencies
 
