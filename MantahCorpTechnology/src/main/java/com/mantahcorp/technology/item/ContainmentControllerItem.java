@@ -49,17 +49,21 @@ public final class ContainmentControllerItem extends Item {
             return InteractionResult.CONSUME;
         }
 
+        deploySquad(serverLevel, player, target, player.isCrouching());
+        return InteractionResult.CONSUME;
+    }
+
+    public static void deploySquad(ServerLevel serverLevel, Player player, LivingEntity target, boolean gas) {
         UUID group = UUID.randomUUID();
         for (int corner = 0; corner < 4; corner++) {
             CaptureDroneEntity drone = new CaptureDroneEntity(ModEntities.CAPTURE_DRONE.get(), serverLevel);
             drone.assignMission(target, group, player.getUUID(), corner);
-            drone.setGasCommand(player.isCrouching());
+            drone.setGasCommand(gas);
             serverLevel.addFreshEntity(drone);
         }
-        player.sendSystemMessage(Component.literal(player.isCrouching()
-                ? "MANTAH CORP: Four-drone squad deployed with SEDATIVE GAS protocol. Establishing containment and preparing gas release."
-                : "MANTAH CORP: Four-drone squad deployed. Drones are establishing a perimeter; use the controller on a destination block to transport."));
-        return InteractionResult.CONSUME;
+        player.sendSystemMessage(Component.literal(gas
+                ? "MANTAH CORP: Four-drone squad deployed with SEDATIVE GAS protocol."
+                : "MANTAH CORP: Four-drone squad deployed. Use the controller on a destination block to transport."));
     }
 
     @Override
