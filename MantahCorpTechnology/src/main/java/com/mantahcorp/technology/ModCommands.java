@@ -74,7 +74,7 @@ public final class ModCommands {
                     brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"),
                         b -> b.movePatrolWaypoint(IntegerArgumentType.getInteger(c, "from"), IntegerArgumentType.getInteger(c, "to"), c.getSource().getPlayer())))))))
             .then(Commands.literal("returndock").then(Commands.argument("id", IntegerArgumentType.integer())
-                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandReturnToDock(c.getSource().getPlayer()))))
+                .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandReturnToDock(c.getSource().getPlayer())))))
             .then(Commands.literal("recalldrones").executes(c -> recallDrones(c.getSource())))
             .then(Commands.literal("deploydrones").executes(c -> deployDrones(c.getSource())));
         event.getDispatcher().register(root);
