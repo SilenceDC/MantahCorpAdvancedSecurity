@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Static source/resource validation for Mantah Corp: Advanced Security."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "src/main/resources"
+ASSET = RES / "assets/mantahcorptech"
+errors: list[str] = []
+
+
+def load_json(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        errors.append(f"Invalid JSON {path.relative_to(ROOT)}: {exc}")
+        return None
+
+
+json_files = sorted(RES.rglob("*.json"))
+json_data = {p: load_json(p) for p in json_files}
+
+# Validate the geometry model and ensure every animation only targets an existing bone.
+for model_name, animation_name in [
+    ("brad_x.geo.json", "brad_x.animation.json"),
+    ("containment_drone.geo.json", "containment_drone.animation.json"),
+]:
+    model_path = ASSET / "geo" / model_name
+    animation_path = ASSET / "animations" / animation_name
+    model = json_data.get(model_path)
+    animation = json_data.get(animation_path)
+    if not isinstance(model, dict) or not isinstance(animation, dict):
+        continue
+    geometries = model.get("minecraft:geometry", [])
+    if not geometries:
+        errors.append(f"No minecraft:geometry array in {model_path.relative_to(ROOT)}")
+        continue
+    bones = geometries[0].get("bones", [])
+    bone_names = {b.get("name") for b in bones}
+    for animation_key, animation_body in animation.get("animations", {}).items():
+        for bone_name in animation_body.get("bones", {}):
+            if bone_name not in bone_names:
+                errors.append(f"Animation {animation_key} references missing bone '{bone_name}'")
+    for bone in bones:
+        for cube in bone.get("cubes", []):
+            origin = cube.get("origin", [])
+            size = cube.get("size", [])
+            if len(origin) != 3 or len(size) != 3 or any(float(v) <= 0 for v in size):
+                errors.append(f"Invalid cube geometry in {model_path.relative_to(ROOT)} bone {bone.get('name')}")
+
+# Verify every model texture reference resolves to a PNG in the resource tree.
+for path, data in json_data.items():
+    if not isinstance(data, dict):
+        continue
+    for key in ("textures", "texture"):
+        ref = data.get(key)
+        if isinstance(ref, str):
+            normalized = ref.removeprefix("minecraft:").removeprefix("mantahcorptech:")
+            if ":" in ref:
+                candidate = ASSET / "textures" / (normalized + ("" if normalized.endswith(".png") else ".png"))
+                if not candidate.exists():
+                    errors.append(f"Missing texture {candidate.relative_to(ROOT)} referenced by {path.relative_to(ROOT)}")
+        elif isinstance(ref, dict):
+            for value in ref.values():
+                if isinstance(value, str) and value.startswith("mantahcorptech:"):
+                    rel = value.split(":", 1)[1]
+                    candidate = ASSET / "textures" / (rel + ("" if rel.endswith(".png") else ".png"))
+                    if not candidate.exists():
+                        errors.append(f"Missing texture {candidate.relative_to(ROOT)} referenced by {path.relative_to(ROOT)}")
+
+# Validate all block/item localization entries used by this project.
+lang_path = ASSET / "lang/en_us.json"
+lang = json_data.get(lang_path) or {}
+expected_lang_keys = [
+    "itemGroup.mantahcorptech.main",
+    "item.mantahcorptech.brad_x_deployment_beacon",
+    "item.mantahcorptech.mc_command_tablet",
+    "item.mantahcorptech.containment_controller",
+    "block.mantahcorptech.brad_charging_dock",
+    "entity.mantahcorptech.brad_x",
+    "entity.mantahcorptech.capture_drone",
+]
+for key in expected_lang_keys:
+    if key not in lang:
+        errors.append(f"Missing localization key: {key}")
+
+# Verify the version-pinned mod metadata has no unknown placeholders.
+toml_path = RES / "META-INF/neoforge.mods.toml"
+toml = toml_path.read_text(encoding="utf-8") if toml_path.exists() else ""
+for placeholder in ("mod_id", "mod_name", "mod_version", "neo_version", "minecraft_version"):
+    if f"${{{placeholder}}}" not in toml:
+        errors.append(f"neoforge.mods.toml is missing expected property placeholder ${{{placeholder}}}")
+
+# Basic source-integrity checks for the integration entrypoints.
+required_source_files = [
+    ROOT / "build.gradle",
+    ROOT / "settings.gradle",
+    ROOT / "src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java",
+    ROOT / "src/main/java/com/mantahcorp/technology/entity/BradEntity.java",
+    ROOT / "src/main/java/com/mantahcorp/technology/entity/CaptureDroneEntity.java",
+    ROOT / "src/main/java/com/mantahcorp/technology/util/JurassicRebornBridge.java",
+]
+for path in required_source_files:
+    if not path.exists():
+        errors.append(f"Missing required source file: {path.relative_to(ROOT)}")
+
+# Keep accidental API/package regressions easy to spot.
+for path in (ROOT / "src/main/java").rglob("*.java"):
+    source = path.read_text(encoding="utf-8")
+    if "this.navigation" in source:
+        errors.append(f"Private navigation field access remains in {path.relative_to(ROOT)}")
+    if "com.geckolib." in source:
+        errors.append(f"Unexpected GeckoLib package prefix in {path.relative_to(ROOT)}")
+
+if errors:
+    print("STATIC VALIDATION FAILED")
+    for error in errors:
+        print(f" - {error}")
+    sys.exit(1)
+
+print(f"Static validation passed: {len(json_files)} JSON resources, model/animation bone references, textures, language keys, metadata placeholders and source entrypoints checked.")
