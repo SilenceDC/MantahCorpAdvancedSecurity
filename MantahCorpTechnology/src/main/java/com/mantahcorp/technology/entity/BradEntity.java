@@ -4,6 +4,9 @@ import com.mantahcorp.technology.util.JurassicRebornBridge;
 import com.mantahcorp.technology.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -35,6 +38,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.brad.walk");
     private static final RawAnimation SCAN = RawAnimation.begin().thenPlay("animation.brad.scan");
     private static final RawAnimation TRANQ = RawAnimation.begin().thenPlay("animation.brad.tranquilize");
+    private static final EntityDataAccessor<String> SYNC_ROUTE = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SYNC_ORDER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SYNC_NAME = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> SYNC_BATTERY = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.INT);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private UUID ownerUuid;
@@ -70,6 +77,27 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SYNC_ROUTE, "");
+        builder.define(SYNC_ORDER, Order.FOLLOW.name());
+        builder.define(SYNC_NAME, "Unnamed Patrol");
+        builder.define(SYNC_BATTERY, 100);
+    }
+
+    private void syncClientState() {
+        StringBuilder encoded = new StringBuilder();
+        for (BlockPos point : this.patrolWaypoints) {
+            if (encoded.length() > 0) encoded.append("|");
+            encoded.append(point.getX()).append(",").append(point.getY()).append(",").append(point.getZ());
+        }
+        this.entityData.set(SYNC_ROUTE, encoded.toString());
+        this.entityData.set(SYNC_ORDER, this.order.name());
+        this.entityData.set(SYNC_NAME, this.patrolName);
+        this.entityData.set(SYNC_BATTERY, getBatteryPercent());
+    }
+
+    @Override
     protected void registerGoals() {
         // Navigation is issued by the command state machine in tick(). No vanilla wandering goal
         // is installed, so a BRAD never abandons a tunnel patrol point for random stroll behaviour.
@@ -82,11 +110,24 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public UUID getOwnerUuid() { return this.ownerUuid; }
-    public String getPatrolName() { return this.patrolName; }
-    public int getPatrolWaypointCount() { return this.patrolWaypoints.size(); }
+    public String getPatrolName() { return this.level().isClientSide() ? this.entityData.get(SYNC_NAME) : this.patrolName; }
+    public int getPatrolWaypointCount() { return getPatrolWaypoints().size(); }
     public int getPatrolWaypointIndex() { return this.patrolWaypointIndex; }
-    public List<BlockPos> getPatrolWaypoints() { return List.copyOf(this.patrolWaypoints); }
-    public String getOrderName() { return this.order.name(); }
+    public List<BlockPos> getPatrolWaypoints() {
+        if (!this.level().isClientSide()) return List.copyOf(this.patrolWaypoints);
+        String encoded = this.entityData.get(SYNC_ROUTE);
+        if (encoded.isEmpty()) return List.of();
+        List<BlockPos> points = new ArrayList<>();
+        for (String entry : encoded.split("\\|")) {
+            String[] xyz = entry.split(",");
+            if (xyz.length == 3) {
+                try { points.add(new BlockPos(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]))); }
+                catch (NumberFormatException ignored) { }
+            }
+        }
+        return List.copyOf(points);
+    }
+    public String getOrderName() { return this.level().isClientSide() ? this.entityData.get(SYNC_ORDER) : this.order.name(); }
     public void setPatrolName(String name, Player player) {
         if (!this.isOwnedBy(player)) return;
         this.patrolName = name == null || name.isBlank() ? "Unnamed Patrol" : name.substring(0, Math.min(32, name.length()));
@@ -214,6 +255,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         super.tick();
         if (this.level().isClientSide() || !(this.level() instanceof ServerLevel serverLevel)) return;
 
+        if (this.tickCount % 10 == 0) syncClientState();
         if (this.tickCount % 20 == 0 && this.order != Order.RETURN_TO_DOCK) {
             this.batteryTicks = Math.max(0, this.batteryTicks - 20);
         }
@@ -414,6 +456,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public int getBatteryPercent() {
+        if (this.level().isClientSide()) return this.entityData.get(SYNC_BATTERY);
         return Math.max(0, Math.min(100, (int) Math.round(this.batteryTicks * 100.0 / 24_000.0)));
     }
 
