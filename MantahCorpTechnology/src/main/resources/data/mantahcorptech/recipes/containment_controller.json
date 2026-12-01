@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["EDE", "RCR", "EDE"],
+  "key": {
+    "E": { "item": "minecraft:end_rod" },
+    "D": { "item": "minecraft:diamond" },
+    "R": { "item": "minecraft:redstone" },
+    "C": { "item": "minecraft:comparator" }
+  },
+  "result": { "id": "mantahcorptech:containment_controller", "count": 1 }
+}
