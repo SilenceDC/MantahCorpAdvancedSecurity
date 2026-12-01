@@ -3,7 +3,7 @@ name: Build Mantah Corp Mod
 on:
   push:
     paths:
-      - "MantahCorpAdvancedSecurity_BuildReady_Source.zip"
+      - "source-parts/*.b64"
   workflow_dispatch:
 
 permissions:
@@ -28,10 +28,14 @@ jobs:
         with:
           gradle-version: "9.2.1"
 
-      - name: Extract mod source
+      - name: Reassemble and extract source
         run: |
-          test -f MantahCorpAdvancedSecurity_BuildReady_Source.zip
-          unzip -q MantahCorpAdvancedSecurity_BuildReady_Source.zip -d .
+          test "$(find source-parts -maxdepth 1 -name 'part*.b64' | wc -l)" -eq 45
+          cat source-parts/part*.b64 > /tmp/mantahcorp-source.zip.gz.b64
+          base64 --decode /tmp/mantahcorp-source.zip.gz.b64 > /tmp/mantahcorp-source.zip.gz
+          gzip --test /tmp/mantahcorp-source.zip.gz
+          gzip --decompress --stdout /tmp/mantahcorp-source.zip.gz > /tmp/mantahcorp-source.zip
+          unzip -q /tmp/mantahcorp-source.zip -d .
           test -f MantahCorpTechnology/build.gradle
           test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
 
