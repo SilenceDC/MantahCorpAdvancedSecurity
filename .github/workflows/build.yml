@@ -59,7 +59,7 @@ jobs:
       - name: Validate resources
         run: python3 MantahCorpTechnology/tools/validate_project.py
 
-      # Build the latest edited branch, including the corrected tablet command tree.
+      # Build latest edited branch with validated command-tree syntax.
       - name: Build mod JAR
         working-directory: MantahCorpTechnology
         run: gradle --no-daemon clean build
