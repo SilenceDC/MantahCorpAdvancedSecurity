@@ -141,6 +141,18 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                 : "BRAD-X: PATROL ROUTE ENGAGED. " + this.patrolWaypoints.size() + " waypoints loaded.");
     }
 
+    public void commandReturnToDock(Player player) {
+        if (!this.isOwnedBy(player)) return;
+        if (this.dockPosition == null) {
+            this.messageOwner(player, "BRAD-X: NO CHARGING DOCK REGISTERED. Place a BRAD dock and program it first.");
+            return;
+        }
+        this.order = Order.RETURN_TO_DOCK;
+        this.orderedTargetUuid = null;
+        this.getNavigation().stop();
+        this.messageOwner(player, "BRAD-X: RETURNING TO REGISTERED CHARGING DOCK.");
+    }
+
     public void assignDock(BlockPos dock, Player player) {
         if (this.ownerUuid == null) setOwner(player);
         this.dockPosition = dock.immutable();
