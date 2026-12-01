@@ -48,6 +48,8 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
     private double destinationZ;
     private boolean hasDestination;
     private int destinationNoticeCooldown;
+    private List<CaptureDroneEntity> cachedSquad = List.of();
+    private int lastSquadRefresh = -100;
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
@@ -127,14 +129,19 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             this.gasTicksRemaining--;
         }
 
-        List<CaptureDroneEntity> squad = getSquad(serverLevel, target);
-        if (this.captured && squad.size() != 4) {
-            // Every drone checks squad integrity, so losing the lead drone also releases the target.
-            releaseGroup(serverLevel, this.groupUuid, this.targetUuid);
-            return;
-        }
-
+        // Only the lead unit performs the formation query, and it refreshes the result four
+        // times per second rather than making four large AABB entity queries every game tick.
+        List<CaptureDroneEntity> squad = List.of();
         if (this.cornerIndex == 0) {
+            if (this.tickCount - this.lastSquadRefresh >= 5 || this.cachedSquad.isEmpty()) {
+                this.cachedSquad = getSquad(serverLevel, target);
+                this.lastSquadRefresh = this.tickCount;
+            }
+            squad = this.cachedSquad;
+            if (this.captured && squad.size() != 4) {
+                releaseGroup(serverLevel, this.groupUuid, this.targetUuid);
+                return;
+            }
             boolean formationReady = squad.size() == 4 && squad.stream().allMatch(drone -> {
                 Vec3 expected = drone.getDesiredPosition(target);
                 return drone.position().distanceToSqr(expected) < 0.85D;
@@ -166,11 +173,17 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
                 }
                 target.setDeltaMovement(Vec3.ZERO);
                 moveContainedTarget(target, serverLevel);
-                if (this.tickCount % 6 == 0) renderPerimeter(serverLevel, target);
+                if (this.tickCount % 12 == 0) renderPerimeter(serverLevel, target);
             }
         }
 
-        if (this.tickCount % 12 == 0) {
+        if (this.cornerIndex != 0 && this.captured && this.tickCount % 40 == 0
+                && getSquad(serverLevel, target).size() != 4) {
+            releaseGroup(serverLevel, this.groupUuid, this.targetUuid);
+            return;
+        }
+
+        if (this.tickCount % 20 == 0) {
             serverLevel.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() - 0.12D, this.getZ(),
                     2, 0.08D, 0.03D, 0.08D, 0.01D);
         }
@@ -229,12 +242,12 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         for (int side = 0; side < 4; side++) {
             Vec3 a = corners[side];
             Vec3 b = corners[(side + 1) % 4];
-            for (int along = 0; along <= 3; along++) {
-                double t = along / 3.0D;
+            for (int along = 0; along <= 2; along++) {
+                double t = along / 2.0D;
                 double x = a.x + (b.x - a.x) * t;
                 double z = a.z + (b.z - a.z) * t;
-                for (int level = 0; level <= 3; level++) {
-                    double y = baseY + (height * level / 3.0D);
+                for (int level = 0; level <= 2; level++) {
+                    double y = baseY + (height * level / 2.0D);
                     serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.018D, 0.018D, 0.018D, 0.0D);
                 }
             }
