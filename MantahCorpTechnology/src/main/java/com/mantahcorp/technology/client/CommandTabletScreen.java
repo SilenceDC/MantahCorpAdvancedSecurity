@@ -24,6 +24,7 @@ public final class CommandTabletScreen extends Screen {
     private int left;
     private int top;
     private EditBox routeName;
+    private int lastRouteCount = -1;
 
     public CommandTabletScreen() {
         super(Component.literal("Mantah Corp Command Tablet"));
@@ -39,22 +40,28 @@ public final class CommandTabletScreen extends Screen {
                 .bounds(left + PANEL_W - 25, top + 7, 18, 18).build());
 
         int rowY = top + 48;
+        addRenderableWidget(Button.builder(Component.literal(selectedId == -1 ? "» ALL OWNED UNITS" : "ALL OWNED UNITS"), b -> {
+            selectedId = -1;
+            selectedWaypoint = 0;
+            rebuild();
+        }).bounds(left + 12, rowY, 145, 19).build());
         int shown = 0;
         for (BradEntity brad : brads) {
-            if (shown >= 6) break;
+            if (shown >= 5) break;
             final int id = brad.getId();
             String label = (id == selectedId ? "» " : "") + "BRAD-X #" + id + "  [" + brad.getOrderName() + "]";
             addRenderableWidget(Button.builder(Component.literal(label), b -> {
                 selectedId = id;
                 selectedWaypoint = 0;
                 rebuild();
-            }).bounds(left + 12, rowY + shown * 21, 145, 19).build());
+            }).bounds(left + 12, rowY + 22 + shown * 21, 145, 19).build());
             shown++;
         }
 
         routeName = new EditBox(this.font, left + 170, top + 45, 305, 20, Component.literal("Patrol name"));
         routeName.setMaxLength(32);
         BradEntity selected = selectedBrad();
+        lastRouteCount = selected == null ? -1 : selected.getPatrolWaypointCount();
         routeName.setValue(selected == null ? "" : selected.getPatrolName());
         addRenderableWidget(routeName);
 
@@ -82,7 +89,7 @@ public final class CommandTabletScreen extends Screen {
         addButton("Save name", left + 170, controlsY + 25, 82, () -> {
             if (selectedId >= 0) run("rename " + selectedId + " " + StringArgumentType.escapeIfRequired(routeName.getValue()));
         });
-        addButton("Make / Assign Patrol", left + 258, controlsY + 25, 217, () -> runSelected("patrol " + selectedId));
+        addButton("Make / Assign Patrol", left + 258, controlsY + 25, 217, () -> run("patrol " + selectedId));
 
         int actionsY = top + 258;
         addButton("Follow", left + 12, actionsY, 66, () -> run("follow " + selectedId));
@@ -121,12 +128,10 @@ public final class CommandTabletScreen extends Screen {
             this.minecraft.player.connection.sendCommand("mctech " + command);
     }
 
-    private void runSelected(String command) {
-        if (selectedId >= 0) run(command);
-    }
+    private void runSelected(String command) { run(command); }
 
     private void addWaypoint() {
-        if (selectedId < 0 || this.minecraft == null || this.minecraft.player == null) return;
+        if (this.minecraft == null || this.minecraft.player == null) return;
         BlockPos pos = this.minecraft.player.blockPosition().below();
         HitResult hit = this.minecraft.hitResult;
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK)
@@ -143,6 +148,14 @@ public final class CommandTabletScreen extends Screen {
         run("move " + selectedId + " " + selectedWaypoint + " " + destination);
         selectedWaypoint = destination;
         rebuild();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        BradEntity selected = selectedBrad();
+        int count = selected == null ? -1 : selected.getPatrolWaypointCount();
+        if (selected != null && count != lastRouteCount) rebuild();
     }
 
     @Override
