@@ -1,6 +1,5 @@
 package com.mantahcorp.technology.block;
 
-import com.mantahcorp.technology.client.ControlStationScreen;
 import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -13,9 +12,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Physical keyboard peripheral for a Mantah Corp security monitor.
- * The keyboard opens the mouse-operated operator display only when a monitor
- * is available through the saved security network or within the local 8x8 link area.
+ * Physical input peripheral for a Mantah Corp security monitor.
+ * Activating the keyboard verifies the monitor connection; it does not open
+ * a separate GUI. The operator interacts with the connected monitor display.
  */
 public final class SecurityKeyboardBlock extends Block {
     public SecurityKeyboardBlock(Properties properties) {
@@ -42,11 +41,10 @@ public final class SecurityKeyboardBlock extends Block {
             return InteractionResult.CONSUME;
         }
 
-        if (level.isClientSide()) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(new ControlStationScreen(monitor));
-        } else {
+        if (!level.isClientSide()) {
             player.sendSystemMessage(Component.literal(
-                    "MANTAH CORP KEYBOARD: INPUT LINK ESTABLISHED  //  DISPLAY " + monitor.toShortString()));
+                    "MANTAH CORP KEYBOARD: CONNECTED  //  DISPLAY " + monitor.toShortString()
+                            + "  //  USE THE MONITOR TO OPEN ITS OPERATOR CONTROLS"));
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
@@ -61,7 +59,7 @@ public final class SecurityKeyboardBlock extends Block {
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
-    private static BlockPos findNearbyMonitor(Level level, BlockPos keyboard) {
+    static BlockPos findNearbyMonitor(Level level, BlockPos keyboard) {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
         for (int dx = -7; dx <= 7; dx++) {
