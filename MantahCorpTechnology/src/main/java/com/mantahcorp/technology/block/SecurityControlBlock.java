@@ -43,7 +43,7 @@ public final class SecurityControlBlock extends Block {
 
     private static BlockPos findNearbyMonitor(Level level, BlockPos control) {
         BlockPos best = null;
-        double bestDistance = 64.01D;
+        double bestDistance = Double.MAX_VALUE;
         for (int dx = -8; dx <= 8; dx++) {
             for (int dy = -4; dy <= 4; dy++) {
                 for (int dz = -8; dz <= 8; dz++) {
