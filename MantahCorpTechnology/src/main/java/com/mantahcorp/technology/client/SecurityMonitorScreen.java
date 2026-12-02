@@ -20,7 +20,7 @@ public final class SecurityMonitorScreen extends Screen {
     @Override protected void init(){
         left=Math.max(8,(width-W)/2);top=Math.max(8,(height-H)/2);
         scanNetwork();
-        addRenderableWidget(Button.builder(Component.literal("RESCAN NETWORK"),b->{scanNetwork();rebuild();})
+        addRenderableWidget(Button.builder(Component.literal("RESCAN NETWORK"),b->{clearWidgets();init();})
                 .bounds(left+12,top+282,130,22).build());
         addRenderableWidget(Button.builder(Component.literal("DRONE CONTROL"),b->minecraft.setScreen(new ControlStationScreen(monitorPos)))
                 .bounds(left+270,top+282,112,22).build());
