@@ -1,0 +1,77 @@
+package com.mantahcorp.technology.event;
+
+import com.mantahcorp.technology.MantahCorpTechnology;
+import com.mantahcorp.technology.block.ModBlocks;
+import com.mantahcorp.technology.data.PaddockSavedData;
+import com.mantahcorp.technology.util.JurassicRebornBridge;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+/** Server-side, five-second perimeter checks. Alerts are action-bar popups, not incident reports. */
+@EventBusSubscriber(modid = MantahCorpTechnology.MOD_ID)
+public final class PaddockEscapeMonitor {
+    private static final int SCAN_INTERVAL_TICKS = 100;
+    private static final double CAMERA_RANGE_HORIZONTAL = 32.0D;
+    private static final double CAMERA_RANGE_VERTICAL = 18.0D;
+    private static final Map<String, Long> ACTIVE_ALERTS = new HashMap<>();
+
+    private PaddockEscapeMonitor() {}
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level)
+                || level.getGameTime() % SCAN_INTERVAL_TICKS != 0) return;
+
+        PaddockSavedData data = PaddockSavedData.get(level);
+        long now = level.getGameTime();
+        Iterator<Map.Entry<String, Long>> iterator = ACTIVE_ALERTS.entrySet().iterator();
+        while (iterator.hasNext()) {
+            if (now - iterator.next().getValue() > 12_000L) iterator.remove();
+        }
+
+        for (BlockPos cameraPos : data.getCameras()) {
+            if (!level.hasChunkAt(cameraPos)) continue;
+            if (!level.getBlockState(cameraPos).is(ModBlocks.SECURITY_CAMERA.get())) {
+                data.unregisterCamera(cameraPos);
+                continue;
+            }
+
+            PaddockSavedData.Paddock paddock = data.findPaddockForCamera(cameraPos);
+            if (paddock == null) continue;
+
+            AABB sensor = new AABB(cameraPos).inflate(
+                    CAMERA_RANGE_HORIZONTAL, CAMERA_RANGE_VERTICAL, CAMERA_RANGE_HORIZONTAL);
+            for (LivingEntity dinosaur : level.getEntitiesOfClass(LivingEntity.class, sensor,
+                    entity -> entity.isAlive() && JurassicRebornBridge.isDinosaur(entity))) {
+                String alertKey = paddock.name().toLowerCase(java.util.Locale.ROOT) + "|" + dinosaur.getUUID();
+                if (paddock.contains(dinosaur.blockPosition())) {
+                    ACTIVE_ALERTS.remove(alertKey);
+                    continue;
+                }
+
+                if (!ACTIVE_ALERTS.containsKey(alertKey)) {
+                    ACTIVE_ALERTS.put(alertKey, now);
+                    String species = dinosaur.hasCustomName()
+                            ? dinosaur.getCustomName().getString()
+                            : dinosaur.getType().getDescription().getString();
+                    Component alert = Component.literal("⚠ DINOSAUR ESCAPED  //  " + species
+                            + "  //  PADDOCK: " + paddock.name()
+                            + "  //  CAMERA: " + cameraPos.toShortString());
+                    for (var player : level.players()) {
+                        player.displayClientMessage(alert, true);
+                    }
+                }
+            }
+        }
+    }
+}
