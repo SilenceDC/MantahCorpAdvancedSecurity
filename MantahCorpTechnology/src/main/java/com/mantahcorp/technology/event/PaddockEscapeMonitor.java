@@ -24,6 +24,8 @@ public final class PaddockEscapeMonitor {
     private static final double CAMERA_RANGE_HORIZONTAL = 32.0D;
     private static final double CAMERA_RANGE_VERTICAL = 18.0D;
     private static final Map<String, Long> ACTIVE_ALERTS = new HashMap<>();
+    private static final Map<String, Integer> OUTSIDE_CONFIRMATIONS = new HashMap<>();
+    private static final Map<String, Long> LAST_OUTSIDE_SCAN = new HashMap<>();
 
     private PaddockEscapeMonitor() {}
 
@@ -34,10 +36,9 @@ public final class PaddockEscapeMonitor {
 
         PaddockSavedData data = PaddockSavedData.get(level);
         long now = level.getGameTime();
-        Iterator<Map.Entry<String, Long>> iterator = ACTIVE_ALERTS.entrySet().iterator();
-        while (iterator.hasNext()) {
-            if (now - iterator.next().getValue() > 12_000L) iterator.remove();
-        }
+        pruneOldEntries(ACTIVE_ALERTS, now);
+        pruneOldEntries(LAST_OUTSIDE_SCAN, now);
+        OUTSIDE_CONFIRMATIONS.keySet().removeIf(key -> !LAST_OUTSIDE_SCAN.containsKey(key));
 
         for (BlockPos cameraPos : data.getCameras()) {
             if (!level.hasChunkAt(cameraPos)) continue;
@@ -56,10 +57,19 @@ public final class PaddockEscapeMonitor {
                 String alertKey = level.dimension().location() + "|" + paddock.name().toLowerCase(java.util.Locale.ROOT) + "|" + dinosaur.getUUID();
                 if (paddock.contains(dinosaur.blockPosition())) {
                     ACTIVE_ALERTS.remove(alertKey);
+                    OUTSIDE_CONFIRMATIONS.remove(alertKey);
+                    LAST_OUTSIDE_SCAN.remove(alertKey);
                     continue;
                 }
 
-                if (!ACTIVE_ALERTS.containsKey(alertKey)) {
+                // Count at most once per five-second scan, even if several cameras see the same dinosaur.
+                if (LAST_OUTSIDE_SCAN.getOrDefault(alertKey, Long.MIN_VALUE) != now) {
+                    OUTSIDE_CONFIRMATIONS.merge(alertKey, 1, Integer::sum);
+                    LAST_OUTSIDE_SCAN.put(alertKey, now);
+                }
+
+                if (OUTSIDE_CONFIRMATIONS.getOrDefault(alertKey, 0) >= 2
+                        && !ACTIVE_ALERTS.containsKey(alertKey)) {
                     ACTIVE_ALERTS.put(alertKey, now);
                     String species = dinosaur.hasCustomName()
                             ? dinosaur.getCustomName().getString()
@@ -72,6 +82,13 @@ public final class PaddockEscapeMonitor {
                     }
                 }
             }
+        }
+    }
+
+    private static void pruneOldEntries(Map<String, Long> entries, long now) {
+        Iterator<Map.Entry<String, Long>> iterator = entries.entrySet().iterator();
+        while (iterator.hasNext()) {
+            if (now - iterator.next().getValue() > 12_000L) iterator.remove();
         }
     }
 }
