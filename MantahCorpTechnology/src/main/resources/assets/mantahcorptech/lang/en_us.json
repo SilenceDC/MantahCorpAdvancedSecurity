@@ -1,10 +1,10 @@
 {
   "itemGroup.mantahcorptech.main": "MANTAH CORP // Advanced Security",
-  "item.mantahcorptech.brad_x_deployment_beacon": "BRAD-X Deployment Beacon",
+  "item.mantahcorptech.brad_x_deployment_beacon": "BRAD Deployment Beacon",
   "item.mantahcorptech.mc_command_tablet": "MC Command Tablet",
   "item.mantahcorptech.containment_controller": "Four-Drone Containment Controller",
-  "block.mantahcorptech.brad_charging_dock": "BRAD-X Charging Dock",
-  "entity.mantahcorptech.brad_x": "BRAD-X Security Unit",
+  "block.mantahcorptech.brad_charging_dock": "BRAD Charging Dock",
+  "entity.mantahcorptech.brad_x": "BRAD Security Unit",
   "entity.mantahcorptech.capture_drone": "DINO-TRANSPORT Containment Drone",
   "block.mantahcorptech.security_monitor": "Mantah Corp Security Monitor",
   "block.mantahcorptech.security_control_station": "Mantah Corp Drone Control Station",

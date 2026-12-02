@@ -14,7 +14,7 @@ public final class ModEntities {
 
     public static final Supplier<EntityType<BradEntity>> BRAD_X = ENTITY_TYPES.register("brad_x",
             () -> EntityType.Builder.<BradEntity>of(BradEntity::new, MobCategory.CREATURE)
-                    .sized(1.55F, 2.10F)
+                    .sized(1.45F, 1.30F)
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .build("brad_x"));

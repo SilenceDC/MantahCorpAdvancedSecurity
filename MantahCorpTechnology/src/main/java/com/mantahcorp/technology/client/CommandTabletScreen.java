@@ -56,7 +56,7 @@ public final class CommandTabletScreen extends Screen {
         for (BradEntity brad : brads) {
             if (shown >= 5) break;
             final int id = brad.getId();
-            String label = (id == selectedId ? "» " : "") + "BRAD-X #" + id + "  [" + brad.getOrderName() + "]";
+            String label = (id == selectedId ? "» " : "") + "BRAD #" + id + "  [" + brad.getOrderName() + "]";
             addRenderableWidget(Button.builder(Component.literal(label), b -> {
                 selectedId = id;
                 selectedWaypoint = 0;
@@ -210,12 +210,12 @@ public final class CommandTabletScreen extends Screen {
         graphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xEE101820);
         graphics.fill(left, top, left + PANEL_W, top + 30, 0xFF203746);
         graphics.drawString(this.font, "MANTAH CORP  //  AUTONOMOUS SECURITY CONTROL", left + 12, top + 11, 0xFFE7F4FA, false);
-        graphics.drawString(this.font, "DEPLOYED BRAD-X UNITS", left + 12, top + 34, 0xFF8FD3E8, false);
+        graphics.drawString(this.font, "DEPLOYED BRAD UNITS", left + 12, top + 34, 0xFF8FD3E8, false);
         graphics.drawString(this.font, "PATROL ROUTE EDITOR", left + 170, top + 31, 0xFF8FD3E8, false);
         BradEntity selected = selectedBrad();
         if (selected == null) {
-            graphics.drawString(this.font, "No owned BRAD-X units in range.", left + 170, top + 83, 0xFFFFC56E, false);
-            graphics.drawString(this.font, "Use a BRAD-X deployment beacon to deploy one.", left + 170, top + 98, 0xFFB8C6CE, false);
+            graphics.drawString(this.font, "No owned BRAD units in range.", left + 170, top + 83, 0xFFFFC56E, false);
+            graphics.drawString(this.font, "Use a BRAD deployment beacon to deploy one.", left + 170, top + 98, 0xFFB8C6CE, false);
         } else {
             graphics.drawString(this.font, "Selected: #" + selected.getId() + "  |  " + selected.getOrderName()
                     + "  |  Battery " + selected.getBatteryPercent() + "%", left + 170, top + 68, 0xFFE7F4FA, false);

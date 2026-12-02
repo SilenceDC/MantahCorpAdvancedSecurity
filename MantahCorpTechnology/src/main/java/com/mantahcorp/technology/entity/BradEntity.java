@@ -32,7 +32,7 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Compact, ground-navigating BRAD-X unit. Its low hitbox is intentionally tunnel friendly. */
+/** Compact, ground-navigating BRAD unit. Its low hitbox is intentionally tunnel friendly. */
 public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.brad.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.brad.walk");
@@ -110,7 +110,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     public void setOwner(Player player) {
         this.ownerUuid = player.getUUID();
         this.entityData.set(SYNC_OWNER, this.ownerUuid.toString());
-        this.setCustomName(Component.literal("BRAD-X"));
+        this.setCustomName(Component.literal("BRAD"));
         this.setCustomNameVisible(true);
     }
 
@@ -141,7 +141,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     public void setPatrolName(String name, Player player) {
         if (!this.isOwnedBy(player)) return;
         this.patrolName = name == null || name.isBlank() ? "Unnamed Patrol" : name.substring(0, Math.min(32, name.length()));
-        this.messageOwner(player, "BRAD-X: ROUTE NAMED \"" + this.patrolName + "\".");
+        this.messageOwner(player, "BRAD: ROUTE NAMED \"" + this.patrolName + "\".");
     }
     public void removePatrolWaypoint(int index, Player player) {
         if (!this.isOwnedBy(player) || index < 0 || index >= this.patrolWaypoints.size()) return;
@@ -149,7 +149,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (this.patrolWaypoints.isEmpty()) this.patrolWaypointIndex = 0;
         else this.patrolWaypointIndex = Math.floorMod(this.patrolWaypointIndex, this.patrolWaypoints.size());
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: WAYPOINT " + (index + 1) + " REMOVED.");
+        this.messageOwner(player, "BRAD: WAYPOINT " + (index + 1) + " REMOVED.");
     }
     public void movePatrolWaypoint(int from, int to, Player player) {
         if (!this.isOwnedBy(player) || from < 0 || from >= this.patrolWaypoints.size()
@@ -158,7 +158,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.patrolWaypoints.add(to, waypoint);
         this.patrolWaypointIndex = 0;
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: WAYPOINT ORDER UPDATED.");
+        this.messageOwner(player, "BRAD: WAYPOINT ORDER UPDATED.");
     }
 
     public boolean isOwnedBy(Player player) {
@@ -171,7 +171,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.order = Order.FOLLOW;
         this.orderedTargetUuid = null;
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: FOLLOW MODE ENGAGED");
+        this.messageOwner(player, "BRAD: FOLLOW MODE ENGAGED");
     }
 
     public void commandHold(Player player) {
@@ -179,7 +179,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.order = Order.HOLD;
         this.orderedTargetUuid = null;
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: POSITION HOLD. Awaiting further instructions.");
+        this.messageOwner(player, "BRAD: POSITION HOLD. Awaiting further instructions.");
     }
 
     public void commandPatrol(Player player) {
@@ -191,20 +191,20 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.patrolWaypointTicks = 0;
         this.getNavigation().stop();
         this.messageOwner(player, this.patrolWaypoints.isEmpty()
-                ? "BRAD-X: AREA PATROL ENGAGED. Use the MC Command Tablet on tunnel floor blocks to add route waypoints."
-                : "BRAD-X: PATROL ROUTE ENGAGED. " + this.patrolWaypoints.size() + " waypoints loaded.");
+                ? "BRAD: AREA PATROL ENGAGED. Use the MC Command Tablet on tunnel floor blocks to add route waypoints."
+                : "BRAD: PATROL ROUTE ENGAGED. " + this.patrolWaypoints.size() + " waypoints loaded.");
     }
 
     public void commandReturnToDock(Player player) {
         if (!this.isOwnedBy(player)) return;
         if (this.dockPosition == null) {
-            this.messageOwner(player, "BRAD-X: NO CHARGING DOCK REGISTERED. Place a BRAD dock and program it first.");
+            this.messageOwner(player, "BRAD: NO CHARGING DOCK REGISTERED. Place a BRAD dock and program it first.");
             return;
         }
         this.order = Order.RETURN_TO_DOCK;
         this.orderedTargetUuid = null;
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: RETURNING TO REGISTERED CHARGING DOCK.");
+        this.messageOwner(player, "BRAD: RETURNING TO REGISTERED CHARGING DOCK.");
     }
 
     public void assignDock(BlockPos dock, Player player) {
@@ -212,20 +212,20 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.dockPosition = dock.immutable();
         this.order = Order.RETURN_TO_DOCK;
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: CHARGING DOCK REGISTERED.");
+        this.messageOwner(player, "BRAD: CHARGING DOCK REGISTERED.");
     }
 
     public void addPatrolWaypoint(BlockPos waypoint, Player player) {
         if (this.ownerUuid == null) setOwner(player);
         if (!this.isOwnedBy(player)) return;
         if (this.patrolWaypoints.size() >= 32) {
-            this.messageOwner(player, "BRAD-X: ROUTE LIMIT REACHED (32 WAYPOINTS). Clear the route to replace it.");
+            this.messageOwner(player, "BRAD: ROUTE LIMIT REACHED (32 WAYPOINTS). Clear the route to replace it.");
             return;
         }
         this.patrolWaypoints.add(waypoint.immutable());
         this.patrolAnchor = waypoint.immutable();
         this.patrolWaypointIndex = 0;
-        this.messageOwner(player, "BRAD-X: WAYPOINT " + this.patrolWaypoints.size() + "/32 STORED AT "
+        this.messageOwner(player, "BRAD: WAYPOINT " + this.patrolWaypoints.size() + "/32 STORED AT "
                 + waypoint.getX() + ", " + waypoint.getY() + ", " + waypoint.getZ() + ".");
     }
 
@@ -236,7 +236,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.patrolWaypointTicks = 0;
         this.patrolAnchor = this.blockPosition();
         this.getNavigation().stop();
-        this.messageOwner(player, "BRAD-X: PATROL ROUTE CLEARED.");
+        this.messageOwner(player, "BRAD: PATROL ROUTE CLEARED.");
     }
 
     public void commandScan(LivingEntity target, Player issuer) {
@@ -246,19 +246,19 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             serverLevel.sendParticles(ParticleTypes.END_ROD,
                     target.getX(), target.getEyeY(), target.getZ(), 16, 0.35, 0.25, 0.35, 0.025);
         }
-        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // BRAD-X SCAN] " + JurassicRebornBridge.scanReport(target)));
+        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // BRAD SCAN] " + JurassicRebornBridge.scanReport(target)));
     }
 
     public void commandSleep(LivingEntity target, Player issuer) {
         if (!JurassicRebornBridge.isDinosaur(target)) {
-            issuer.sendSystemMessage(Component.literal("BRAD-X: No compatible dinosaur target."));
+            issuer.sendSystemMessage(Component.literal("BRAD: No compatible dinosaur target."));
             return;
         }
         this.orderedTargetUuid = target.getUUID();
         this.order = Order.SLEEP_TARGET;
         this.sleepOrderTicks = 0;
         this.triggerAnim("action", "tranquilize");
-        issuer.sendSystemMessage(Component.literal("BRAD-X: TRANQUILIZER ORDER RECEIVED. Moving to firing position."));
+        issuer.sendSystemMessage(Component.literal("BRAD: TRANQUILIZER ORDER RECEIVED. Moving to firing position."));
     }
 
     @Override
@@ -274,11 +274,11 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (this.batteryTicks <= 2_400 && this.dockPosition != null && this.order != Order.RETURN_TO_DOCK) {
             this.order = Order.RETURN_TO_DOCK;
             this.orderedTargetUuid = null;
-            notifyOwner(serverLevel, "BRAD-X: LOW POWER. RETURNING TO CHARGING DOCK.");
+            notifyOwner(serverLevel, "BRAD: LOW POWER. RETURNING TO CHARGING DOCK.");
         } else if (this.batteryTicks <= 0 && this.dockPosition == null && this.order != Order.HOLD) {
             this.order = Order.HOLD;
             this.getNavigation().stop();
-            notifyOwner(serverLevel, "BRAD-X: POWER DEPLETED. Assign a charging dock to restore operation.");
+            notifyOwner(serverLevel, "BRAD: POWER DEPLETED. Assign a charging dock to restore operation.");
         }
 
         switch (this.order) {
@@ -361,7 +361,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                     7, 0.25, 0.18, 0.25, 0.015);
             if (!nearest.getUUID().equals(this.lastPatrolScanTarget)) {
                 this.lastPatrolScanTarget = nearest.getUUID();
-                notifyOwner(serverLevel, "BRAD-X: UNCATALOGUED TARGET DETECTED. " + JurassicRebornBridge.scanReport(nearest));
+                notifyOwner(serverLevel, "BRAD: UNCATALOGUED TARGET DETECTED. " + JurassicRebornBridge.scanReport(nearest));
             }
         } else {
             this.lastPatrolScanTarget = null;
@@ -377,7 +377,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             this.dockPosition = null;
             this.order = Order.HOLD;
             this.getNavigation().stop();
-            notifyOwner(serverLevel, "BRAD-X: CHARGING DOCK SIGNAL LOST. Unit is holding position.");
+            notifyOwner(serverLevel, "BRAD: CHARGING DOCK SIGNAL LOST. Unit is holding position.");
             return;
         }
         Vec3 dockCenter = Vec3.atCenterOf(this.dockPosition.above());
@@ -397,7 +397,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             }
             if (this.batteryTicks >= 24_000) {
                 this.order = Order.FOLLOW;
-                notifyOwner(serverLevel, "BRAD-X: BATTERY FULL. SYSTEMS ONLINE.");
+                notifyOwner(serverLevel, "BRAD: BATTERY FULL. SYSTEMS ONLINE.");
             }
         }
     }
@@ -446,9 +446,9 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                         36, 0.85, 0.45, 0.85, 0.035);
                 serverLevel.sendParticles(ParticleTypes.SMOKE, target.getX(), target.getY() + 1.0, target.getZ(),
                         48, 0.75, 0.5, 0.75, 0.02);
-                notifyOwner(serverLevel, "BRAD-X: TARGET TRANQUILIZED. " + JurassicRebornBridge.scanReport(target));
+                notifyOwner(serverLevel, "BRAD: TARGET TRANQUILIZED. " + JurassicRebornBridge.scanReport(target));
             } else {
-                notifyOwner(serverLevel, "BRAD-X: TRANQUILIZER FAILED. Jurassic Reborn API mismatch.");
+                notifyOwner(serverLevel, "BRAD: TRANQUILIZER FAILED. Jurassic Reborn API mismatch.");
             }
             this.orderedTargetUuid = null;
             this.order = Order.FOLLOW;
