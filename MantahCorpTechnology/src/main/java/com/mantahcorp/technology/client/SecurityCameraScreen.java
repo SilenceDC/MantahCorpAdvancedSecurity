@@ -24,7 +24,7 @@ public final class SecurityCameraScreen extends Screen {
     private static final double SENSOR_HORIZONTAL_RANGE = 32.0D;
     private static final double SENSOR_VERTICAL_RANGE = 18.0D;
     private static final int SCAN_INTERVAL_TICKS = 100; // 5 seconds at 20 TPS
-    private static final int MAX_VISIBLE_CONTACTS = 8;
+    private static final int MAX_VISIBLE_CONTACTS = 4;
 
     private final BlockPos cameraPos;
     private final List<LivingEntity> detections = new ArrayList<>();
