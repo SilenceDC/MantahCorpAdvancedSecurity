@@ -267,7 +267,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         }
     }
 
-    /** Emits a sparse, animated particle lattice. It is intentionally visual-only, not collision geometry. */
+    /** Emits a brief orange perimeter pulse every 30 ticks; it is visual-only, not collision geometry. */
     private void renderPerimeter(ServerLevel serverLevel, LivingEntity target) {
         Vec3[] corners = new Vec3[4];
         for (int i = 0; i < 4; i++) {
@@ -288,7 +288,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
                 double z = a.z + (b.z - a.z) * t;
                 for (int level = 0; level <= 1; level++) {
                     double y = baseY + (height * level);
-                    serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.018D, 0.018D, 0.018D, 0.0D);
+                    serverLevel.sendParticles(ParticleTypes.FLAME, x, y, z, 1, 0.01D, 0.01D, 0.01D, 0.0D);
                 }
             }
         }
