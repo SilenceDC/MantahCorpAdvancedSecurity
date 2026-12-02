@@ -32,7 +32,7 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Compact, ground-navigating BRAD unit. Its low hitbox is intentionally tunnel friendly. */
+/** Standard quadrupedal BRAD security unit: low profile for park patrol routes and service tunnels. */
 public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.brad.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.brad.walk");
