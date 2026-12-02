@@ -1,4 +1,5 @@
 name: Build Mantah Corp Mod
+# Keep the repair branch CI active for tablet and security-network integration.
 
 on:
   push:
