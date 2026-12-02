@@ -74,14 +74,23 @@ public final class SecurityMonitorScreen extends Screen {
         }
         graphics.drawString(font, "CONTAINMENT DRONES  (" + drones.size() + ")", left + 16, top + 214, 0xFFFFA23A, false);
         Set<UUID> groups = new HashSet<>();
+        List<CaptureDroneEntity> squadLeads = new ArrayList<>();
         for (CaptureDroneEntity drone : drones) {
             UUID group = drone.getGroupUuid();
-            if (group != null) groups.add(group);
+            if (group != null && groups.add(group)) squadLeads.add(drone);
         }
         graphics.drawString(font, "ACTIVE SQUADS: " + groups.size()
                 + "  |  DRONES IN SENSOR RANGE: " + drones.size(), left + 18, top + 232, 0xFFE7F4FA, false);
-        graphics.drawString(font, "For remote drone movement, use the linked CONTROL STATION.",
-                left + 18, top + 246, 0xFFB8C6CE, false);
+        int squadRow = 0;
+        for (CaptureDroneEntity lead : squadLeads) {
+            if (squadRow >= 2) break;
+            UUID target = lead.getTargetUuid();
+            String targetLabel = target == null ? "NO TARGET" : target.toString().substring(0, 8);
+            String state = lead.isCaptured() ? "CONTAINMENT ACTIVE" : "DEPLOYING";
+            graphics.drawString(font, "SQUAD " + (squadRow + 1) + "  TARGET " + targetLabel + "  " + state,
+                    left + 18, top + 247 + squadRow * 12, 0xFFFFC56E, false);
+            squadRow++;
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
