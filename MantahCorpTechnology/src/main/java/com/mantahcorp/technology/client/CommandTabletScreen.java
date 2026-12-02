@@ -26,6 +26,9 @@ public final class CommandTabletScreen extends Screen {
     private EditBox routeName;
     private int lastRouteCount = -1;
     private boolean initializedSelection;
+    // Rendering runs every frame; keep world queries out of render() and refresh this cache at 1 Hz.
+    private int cachedDroneCount;
+    private int droneCountRefreshTicks = 19;
 
     public CommandTabletScreen() {
         super(Component.literal("Mantah Corp Command Tablet"));
@@ -118,9 +121,26 @@ public final class CommandTabletScreen extends Screen {
     private void refreshBrads() {
         brads.clear();
         if (this.minecraft == null || this.minecraft.player == null) return;
-        brads.addAll(this.minecraft.player.level().getEntitiesOfClass(BradEntity.class,
-                this.minecraft.player.getBoundingBox().inflate(96.0D), b -> b.isOwnedBy(this.minecraft.player)));
+        var player = this.minecraft.player;
+        brads.addAll(player.level().getEntitiesOfClass(BradEntity.class,
+                player.getBoundingBox().inflate(96.0D), b -> b.isOwnedBy(player)));
         brads.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
+    }
+
+    /** Performs a bounded, infrequent query; never call this from render(). */
+    private void refreshDroneCount() {
+        if (this.minecraft == null || this.minecraft.player == null) {
+            cachedDroneCount = 0;
+            return;
+        }
+        var player = this.minecraft.player;
+        var searchArea = player.getBoundingBox().inflate(64.0D, 32.0D, 64.0D);
+        var ownerId = player.getUUID();
+        cachedDroneCount = player.level().getEntitiesOfClass(
+                com.mantahcorp.technology.entity.CaptureDroneEntity.class,
+                searchArea,
+                drone -> ownerId.equals(drone.getOwnerUuid())
+        ).size();
     }
 
     private BradEntity selectedBrad() {
@@ -172,6 +192,10 @@ public final class CommandTabletScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (++droneCountRefreshTicks >= 20) {
+            droneCountRefreshTicks = 0;
+            refreshDroneCount();
+        }
         BradEntity selected = selectedBrad();
         int count = selected == null ? -1 : selected.getPatrolWaypointCount();
         if (selected != null && count != lastRouteCount) {
@@ -198,11 +222,7 @@ public final class CommandTabletScreen extends Screen {
             graphics.drawString(this.font, "Route: " + selected.getPatrolName() + "  |  "
                     + selected.getPatrolWaypointCount() + "/32 waypoints", left + 170, top + 181, 0xFFB8C6CE, false);
         }
-        int droneCount = this.minecraft != null && this.minecraft.player != null
-                ? this.minecraft.player.level().getEntitiesOfClass(com.mantahcorp.technology.entity.CaptureDroneEntity.class,
-                    this.minecraft.player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D),
-                    d -> this.minecraft.player.getUUID().equals(d.getOwnerUuid())).size() : 0;
-        graphics.drawString(this.font, "Owned containment drones nearby: " + droneCount,
+        graphics.drawString(this.font, "Owned containment drones nearby: " + cachedDroneCount,
                 left + 12, top + 216, 0xFFB8C6CE, false);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
