@@ -379,6 +379,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         } else {
             this.getNavigation().stop();
             this.batteryTicks = Math.min(24_000, this.batteryTicks + 12);
+            // The dock is also a maintenance station: repair is rate-limited to once per second.
+            if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth()) {
+                this.heal(1.0F);
+            }
             if (this.batteryTicks >= 24_000) {
                 this.order = Order.FOLLOW;
                 notifyOwner(serverLevel, "BRAD-X: BATTERY FULL. SYSTEMS ONLINE.");
