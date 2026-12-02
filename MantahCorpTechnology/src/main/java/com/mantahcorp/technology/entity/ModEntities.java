@@ -14,14 +14,14 @@ public final class ModEntities {
 
     public static final Supplier<EntityType<BradEntity>> BRAD_X = ENTITY_TYPES.register("brad_x",
             () -> EntityType.Builder.<BradEntity>of(BradEntity::new, MobCategory.CREATURE)
-                    .sized(0.80F, 1.15F)
+                    .sized(1.95F, 1.80F)
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .build("brad_x"));
 
     public static final Supplier<EntityType<CaptureDroneEntity>> CAPTURE_DRONE = ENTITY_TYPES.register("capture_drone",
             () -> EntityType.Builder.<CaptureDroneEntity>of(CaptureDroneEntity::new, MobCategory.MISC)
-                    .sized(1.05F, 0.55F)
+                    .sized(1.70F, 0.80F)
                     .clientTrackingRange(16)
                     .updateInterval(1)
                     .fireImmune()

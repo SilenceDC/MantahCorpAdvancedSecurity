@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"mantahcorptech:block/security_camera"}}}
+{"variants":{"facing=north":{"model":"mantahcorptech:block/security_camera"},"facing=east":{"model":"mantahcorptech:block/security_camera","y":90},"facing=south":{"model":"mantahcorptech:block/security_camera","y":180},"facing=west":{"model":"mantahcorptech:block/security_camera","y":270}}}

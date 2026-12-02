@@ -60,6 +60,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
     private double destinationZ;
     private boolean hasDestination;
     private int destinationNoticeCooldown;
+    private int blockedMoveTicks;
     private List<CaptureDroneEntity> cachedSquad = List.of();
     private int lastSquadRefresh = -100;
     private transient LivingEntity cachedTarget;
@@ -114,7 +115,34 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         this.cornerIndex = corner;
         this.originalTargetNoAi = JurassicRebornBridge.isNoAi(target);
         this.originalTargetNoGravity = target.isNoGravity();
-        this.setPos(target.getX(), target.getY() + 4.0D, target.getZ());
+
+        // Start each unit in its own approach lane. Previously all four spawned at
+        // exactly the same coordinates, making their first collision checks fight
+        // against one another and often leaving the formation stacked.
+        double approachHeight = Math.max(2.8D, target.getBbHeight() + 1.55D) + 1.2D;
+        double[] approachRadii = { 6.5D, 5.5D, 7.5D };
+        double[] heightAdjustments = { 0.0D, 1.0D, -1.0D };
+        boolean placed = false;
+        for (double radius : approachRadii) {
+            for (double heightAdjustment : heightAdjustments) {
+                Vec3 candidate = new Vec3(
+                        target.getX() + CORNER_X[this.cornerIndex] * radius,
+                        target.getY() + approachHeight + heightAdjustment,
+                        target.getZ() + CORNER_Z[this.cornerIndex] * radius);
+                AABB candidateBox = this.getBoundingBox().move(candidate.subtract(this.position()));
+                if (this.level().noCollision(this, candidateBox)) {
+                    this.setPos(candidate);
+                    placed = true;
+                    break;
+                }
+            }
+            if (placed) break;
+        }
+        if (!placed) {
+            this.setPos(target.getX() + CORNER_X[this.cornerIndex] * 6.5D,
+                    target.getY() + approachHeight,
+                    target.getZ() + CORNER_Z[this.cornerIndex] * 6.5D);
+        }
         this.triggerAnim("action", "deploy");
     }
 
@@ -133,7 +161,9 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
 
     public void setDestination(BlockPos blockPos) {
         this.destinationX = blockPos.getX() + 0.5D;
-        this.destinationY = blockPos.getY() + 0.5D;
+        // Entity positions use feet-level Y coordinates. The controller already
+        // passes the air block above the selected floor, so do not add another half block.
+        this.destinationY = blockPos.getY();
         this.destinationZ = blockPos.getZ() + 0.5D;
         this.hasDestination = true;
         this.entityData.set(SYNC_HAS_DESTINATION, true);
@@ -161,13 +191,25 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             return;
         }
 
-        Vec3 desired = getDesiredPosition(target);
-        if ((this.tickCount & 1) == 0) {
-            Vec3 next = this.position().lerp(desired, 0.42D);
-            if (serverLevel.noCollision(this, this.getBoundingBox().move(next.subtract(this.position())))) {
-                this.setPos(next);
+        // Repair dinosaurs suspended by an older build's freeze-in-midair behaviour.
+        if (this.cornerIndex == 0 && this.captured && !this.originalTargetNoGravity
+                && !this.hasDestination && !hasGroundSupport(target, serverLevel)) {
+            for (CaptureDroneEntity drone : getSquad(serverLevel, target)) {
+                drone.captured = false;
+                drone.hasDestination = false;
+                drone.entityData.set(SYNC_CAPTURED, false);
+                drone.entityData.set(SYNC_HAS_DESTINATION, false);
             }
+            this.captured = false;
+            target.setNoGravity(false);
+            JurassicRebornBridge.setNoAi(target, this.originalTargetNoAi);
+            target.setDeltaMovement(new Vec3(0.0D,
+                    Math.min(target.getDeltaMovement().y, -0.08D), 0.0D));
+            notifyOwner(serverLevel, "MANTAH CORP: TARGET RELEASED TEMPORARILY TO SETTLE ON THE GROUND.");
         }
+
+        Vec3 desired = getDesiredPosition(target);
+        if ((this.tickCount & 1) == 0) moveTowardsFormation(desired, serverLevel);
         this.setYRot((float) (Math.atan2(desired.z - this.getZ(), desired.x - this.getX()) * (180.0D / Math.PI)) - 90.0F);
 
         if (this.gasTicksRemaining > 0) {
@@ -200,8 +242,20 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
 
             if (formationReady) {
                 if (!this.captured) {
+                    // Wait for a gravity-enabled dinosaur to stand on a real surface.
+                    // Freezing NoGravity at its current Y is what caused airborne targets
+                    // to remain suspended indefinitely.
+                    if (!this.originalTargetNoGravity && !target.isInWater()
+                            && !hasGroundSupport(target, serverLevel)) {
+                        if (target.isNoGravity()) target.setNoGravity(false);
+                        JurassicRebornBridge.setNoAi(target, this.originalTargetNoAi);
+                        return;
+                    }
                     this.captured = true;
-                    for (CaptureDroneEntity drone : squad) drone.captured = true;
+                    for (CaptureDroneEntity drone : squad) {
+                        drone.captured = true;
+                        drone.entityData.set(SYNC_CAPTURED, true);
+                    }
                     JurassicRebornBridge.setNoAi(target, true);
                     target.setNoGravity(true);
                     target.setDeltaMovement(Vec3.ZERO);
@@ -231,6 +285,41 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         if (this.tickCount % 20 == 0) syncClientState();
     }
 
+    private boolean hasGroundSupport(LivingEntity target, ServerLevel serverLevel) {
+        // Probe slightly below the entity's feet. A solid collision here means the
+        // dinosaur is standing on a surface rather than being held in mid-air.
+        AABB groundProbe = target.getBoundingBox().move(0.0D, -0.08D, 0.0D);
+        return !serverLevel.noCollision(target, groundProbe);
+    }
+
+    private void moveTowardsFormation(Vec3 desired, ServerLevel serverLevel) {
+        Vec3 delta = desired.subtract(this.position());
+        double distance = delta.length();
+        if (distance < 0.025D) return;
+
+        double stepLength = Math.min(0.24D, distance * 0.42D);
+        Vec3 step = delta.scale(stepLength / distance);
+        if (serverLevel.noCollision(this, this.getBoundingBox().move(step))) {
+            this.setPos(this.position().add(step));
+            return;
+        }
+
+        // Try sliding around a nearby obstruction on one axis at a time instead of
+        // getting stuck because the direct diagonal movement is blocked.
+        Vec3[] axisSteps = {
+                new Vec3(step.x, 0.0D, 0.0D),
+                new Vec3(0.0D, 0.0D, step.z),
+                new Vec3(0.0D, step.y, 0.0D)
+        };
+        for (Vec3 axisStep : axisSteps) {
+            if (axisStep.lengthSqr() < 1.0E-6D) continue;
+            if (serverLevel.noCollision(this, this.getBoundingBox().move(axisStep))) {
+                this.setPos(this.position().add(axisStep));
+                return;
+            }
+        }
+    }
+
     private Vec3 getDesiredPosition(LivingEntity target) {
         double radius = 4.15D;
         double x = target.getX() + CORNER_X[this.cornerIndex & 3] * radius;
@@ -250,21 +339,52 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         Vec3 destination = new Vec3(this.destinationX, this.destinationY, this.destinationZ);
         Vec3 delta = destination.subtract(target.position());
         double distance = delta.length();
-        if (distance < 0.55D) {
+        if (distance < 0.40D) {
             this.hasDestination = false;
-            for (CaptureDroneEntity drone : getSquad(serverLevel, target)) drone.hasDestination = false;
-            notifyOwner(serverLevel, "MANTAH CORP: TRANSPORT COMPLETE. TARGET STATIONARY.");
+            for (CaptureDroneEntity drone : getSquad(serverLevel, target)) {
+                drone.hasDestination = false;
+                drone.entityData.set(SYNC_HAS_DESTINATION, false);
+            }
+            this.blockedMoveTicks = 0;
+            notifyOwner(serverLevel, "MANTAH CORP: TRANSPORT COMPLETE. TARGET SECURED AT GROUND LEVEL.");
             return;
         }
 
-        Vec3 step = delta.normalize().scale(Math.min(0.055D, distance));
-        AABB nextBox = target.getBoundingBox().move(step);
-        if (serverLevel.noCollision(target, nextBox)) {
+        Vec3 step = delta.scale(Math.min(0.085D, distance) / distance);
+        boolean moved = false;
+        AABB directBox = target.getBoundingBox().move(step);
+        if (serverLevel.noCollision(target, directBox)) {
             target.setPos(target.position().add(step));
-        } else if (this.destinationNoticeCooldown-- <= 0) {
-            notifyOwner(serverLevel, "MANTAH CORP: TRANSPORT PATH BLOCKED. Choose a clear destination.");
-            this.destinationNoticeCooldown = 100;
+            moved = true;
+        } else {
+            // Slide along one clear axis around fences, rocks and building corners.
+            // We never move through a solid block merely to reach the marker.
+            Vec3[] axisSteps = {
+                    new Vec3(step.x, 0.0D, 0.0D),
+                    new Vec3(0.0D, 0.0D, step.z),
+                    new Vec3(0.0D, step.y, 0.0D)
+            };
+            for (Vec3 axisStep : axisSteps) {
+                if (axisStep.lengthSqr() < 1.0E-6D) continue;
+                if (serverLevel.noCollision(target, target.getBoundingBox().move(axisStep))) {
+                    target.setPos(target.position().add(axisStep));
+                    moved = true;
+                    break;
+                }
+            }
         }
+
+        if (moved) {
+            this.blockedMoveTicks = 0;
+        } else {
+            this.blockedMoveTicks++;
+            if (this.blockedMoveTicks >= 30 && this.destinationNoticeCooldown <= 0) {
+                notifyOwner(serverLevel, "MANTAH CORP: TRANSPORT ROUTE OBSTRUCTED. Move the destination or clear a path.");
+                this.destinationNoticeCooldown = 100;
+                this.blockedMoveTicks = 0;
+            }
+        }
+        if (this.destinationNoticeCooldown > 0) this.destinationNoticeCooldown--;
     }
 
     /** Emits a brief orange perimeter pulse every 30 ticks; it is visual-only, not collision geometry. */
