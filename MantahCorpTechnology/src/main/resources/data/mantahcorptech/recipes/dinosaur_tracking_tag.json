@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["ISI", " R "],
+  "key": {
+    "I": {"item": "minecraft:iron_nugget"},
+    "S": {"item": "minecraft:string"},
+    "R": {"item": "minecraft:redstone"}
+  },
+  "result": {"id": "mantahcorptech:dinosaur_tracking_tag", "count": 2}
+}

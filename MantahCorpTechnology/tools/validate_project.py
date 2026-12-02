@@ -83,6 +83,11 @@ expected_lang_keys = [
     "block.mantahcorptech.brad_charging_dock",
     "entity.mantahcorptech.brad_x",
     "entity.mantahcorptech.capture_drone",
+    "item.mantahcorptech.dinosaur_tracking_tag",
+    "block.mantahcorptech.security_camera",
+    "item.mantahcorptech.security_camera",
+    "block.mantahcorptech.emergency_control_panel",
+    "item.mantahcorptech.emergency_control_panel",
 ]
 for key in expected_lang_keys:
     if key not in lang:

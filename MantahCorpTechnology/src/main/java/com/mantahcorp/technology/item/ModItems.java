@@ -27,6 +27,12 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.SECURITY_MONITOR.get(), new Item.Properties()));
     public static final Supplier<Item> SECURITY_CONTROL_STATION_ITEM = ITEMS.register("security_control_station",
             () -> new BlockItem(ModBlocks.SECURITY_CONTROL_STATION.get(), new Item.Properties()));
+    public static final Supplier<Item> TRACKING_TAG = ITEMS.register("dinosaur_tracking_tag",
+            () -> new TrackingTagItem(new Item.Properties().stacksTo(16)));
+    public static final Supplier<Item> SECURITY_CAMERA_ITEM = ITEMS.register("security_camera",
+            () -> new BlockItem(ModBlocks.SECURITY_CAMERA.get(), new Item.Properties()));
+    public static final Supplier<Item> EMERGENCY_CONTROL_ITEM = ITEMS.register("emergency_control_panel",
+            () -> new BlockItem(ModBlocks.EMERGENCY_CONTROL.get(), new Item.Properties()));
     public static final Supplier<Item> BRAD_DOCK_ITEM = ITEMS.register("brad_charging_dock",
             () -> new BlockItem(ModBlocks.BRAD_DOCK.get(), new Item.Properties()));
 
@@ -36,6 +42,9 @@ public final class ModItems {
                     .icon(() -> new ItemStack(COMMAND_TABLET.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(BRAD_BEACON.get());
+                        output.accept(TRACKING_TAG.get());
+                        output.accept(SECURITY_CAMERA_ITEM.get());
+                        output.accept(EMERGENCY_CONTROL_ITEM.get());
                         output.accept(COMMAND_TABLET.get());
                         output.accept(CONTAINMENT_CONTROLLER.get());
                         output.accept(BRAD_DOCK_ITEM.get());

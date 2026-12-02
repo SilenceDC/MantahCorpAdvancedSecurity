@@ -21,6 +21,15 @@ public final class ModBlocks {
             () -> new SecurityControlBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL).lightLevel(state -> 5)));
 
+    public static final Supplier<Block> SECURITY_CAMERA = BLOCKS.register("security_camera",
+            () -> new SecurityCameraBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.METAL)));
+
+    public static final Supplier<Block> EMERGENCY_CONTROL = BLOCKS.register("emergency_control_panel",
+            () -> new EmergencyControlBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED).strength(4.0F, 8.0F).sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(EmergencyControlBlock.LIT) ? 15 : 3)));
+
     public static final Supplier<Block> BRAD_DOCK = BLOCKS.register("brad_charging_dock",
             () -> new Block(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
