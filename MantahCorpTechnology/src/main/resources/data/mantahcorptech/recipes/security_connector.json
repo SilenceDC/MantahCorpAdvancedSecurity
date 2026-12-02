@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"equipment","pattern":["IRI","RQR","IRI"],"key":{"I":{"item":"minecraft:iron_ingot"},"R":{"item":"minecraft:redstone"},"Q":{"item":"minecraft:quartz"}},"result":{"id":"mantahcorptech:security_connector","count":1}}

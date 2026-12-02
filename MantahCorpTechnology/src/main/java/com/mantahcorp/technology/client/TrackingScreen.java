@@ -7,98 +7,99 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
-/** A local radar that refreshes only while open, once per second. */
+/** Interactive local radar: clicking a contact selects it and exposes its identity and deployment action. */
 public final class TrackingScreen extends Screen {
-    private static final int PANEL_W = 500;
-    private static final int PANEL_H = 300;
-    private final List<LivingEntity> tracked = new ArrayList<>();
-    private int left;
-    private int top;
-    private int refreshTicks;
-
-    public TrackingScreen() { super(Component.literal("Mantah Corp // Dinosaur Tracking")); }
-
-    @Override
-    protected void init() {
-        left = (width - PANEL_W) / 2;
-        top = (height - PANEL_H) / 2;
+    private static final int W=520,H=320, MAP_X=18,MAP_Y=66,MAP_W=222,MAP_H=184;
+    private final List<LivingEntity> tracked=new ArrayList<>();
+    private int left,top,refreshTicks;
+    private UUID selectedId;
+    public TrackingScreen(){super(Component.literal("Mantah Corp // Dinosaur Tracking"));}
+    @Override protected void init(){
+        left=Math.max(8,(width-W)/2); top=Math.max(8,(height-H)/2);
         refreshTargets();
-        addRenderableWidget(Button.builder(Component.literal("REFRESH NOW"), b -> refreshTargets())
-                .bounds(left + 12, top + 264, 110, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("BACK TO TABLET"), b ->
-                minecraft.setScreen(new CommandTabletScreen()))
-                .bounds(left + 342, top + 264, 145, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("REFRESH"),b->refreshTargets()).bounds(left+12,top+282,92,22).build());
+        addRenderableWidget(Button.builder(Component.literal("DEPLOY 4 DRONES"),b->{
+            LivingEntity target=selectedEntity();
+            if(target!=null&&minecraft!=null&&minecraft.player!=null)
+                minecraft.player.connection.sendCommand("mctech deploy "+target.getId());
+        }).bounds(left+270,top+282,132,22).build());
+        addRenderableWidget(Button.builder(Component.literal("BACK TO TABLET"),b->minecraft.setScreen(new CommandTabletScreen()))
+                .bounds(left+408,top+282,100,22).build());
     }
-
-    private void refreshTargets() {
+    private void refreshTargets(){
         tracked.clear();
-        if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
-        var player = minecraft.player;
-        AABB range = new AABB(player.blockPosition()).inflate(96.0D, 64.0D, 96.0D);
-        tracked.addAll(minecraft.level.getEntitiesOfClass(LivingEntity.class, range, entity -> {
-            if (!entity.isAlive() || entity.getCustomName() == null) return false;
-            return entity.getCustomName().getString().startsWith(TrackingTagItem.MARKER + "|");
-        }));
+        if(minecraft==null||minecraft.player==null||minecraft.level==null)return;
+        var player=minecraft.player;
+        AABB range=new AABB(player.blockPosition()).inflate(96.0D,64.0D,96.0D);
+        tracked.addAll(minecraft.level.getEntitiesOfClass(LivingEntity.class,range,e->e.isAlive()
+                &&e.getCustomName()!=null&&e.getCustomName().getString().startsWith(TrackingTagItem.MARKER+"|")));
         tracked.sort(Comparator.comparingDouble(player::distanceToSqr));
-        refreshTicks = 20;
+        if(selectedId!=null&&tracked.stream().noneMatch(e->e.getUUID().equals(selectedId)))selectedId=null;
+        refreshTicks=20;
     }
-
-    @Override
-    public void tick() {
-        super.tick();
-        if (--refreshTicks <= 0) refreshTargets();
+    private LivingEntity selectedEntity(){
+        if(selectedId==null)return null;
+        for(LivingEntity e:tracked)if(e.getUUID().equals(selectedId))return e;
+        return null;
     }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xEE101820);
-        graphics.fill(left, top, left + PANEL_W, top + 32, 0xFF203746);
-        graphics.drawString(font, "MANTAH CORP  //  DINOSAUR TRACKING NETWORK", left + 12, top + 12, 0xFFE7F4FA, false);
-        graphics.drawString(font, "LOCAL RADAR  |  96-BLOCK RANGE  |  REFRESH: 1 SECOND", left + 14, top + 42, 0xFFFFA23A, false);
-
-        graphics.fill(left + 18, top + 66, left + 240, top + 250, 0xFF0A1118);
-        graphics.fill(left + 126, top + 66, left + 128, top + 250, 0xFF314757);
-        graphics.fill(left + 18, top + 157, left + 240, top + 159, 0xFF314757);
-        graphics.fill(left + 72, top + 66, left + 74, top + 250, 0xFF243845);
-        graphics.fill(left + 182, top + 66, left + 184, top + 250, 0xFF243845);
-        graphics.fill(left + 18, top + 111, left + 240, top + 113, 0xFF243845);
-        graphics.fill(left + 18, top + 203, left + 240, top + 205, 0xFF243845);
-        graphics.fill(left + 124, top + 155, left + 130, top + 161, 0xFF55D8FF);
-
-        if (minecraft != null && minecraft.player != null) {
-            var player = minecraft.player;
-            for (LivingEntity entity : tracked) {
-                double dx = entity.getX() - player.getX();
-                double dz = entity.getZ() - player.getZ();
-                int px = left + 127 + (int) Math.round(dx / 96.0D * 105.0D);
-                int py = top + 158 + (int) Math.round(dz / 96.0D * 88.0D);
-                if (px >= left + 22 && px <= left + 236 && py >= top + 70 && py <= top + 246)
-                    graphics.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFF8138);
+    private int mapX(LivingEntity e){return left+MAP_X+MAP_W/2+(int)Math.round((e.getX()-minecraft.player.getX())/96.0D*(MAP_W/2-8));}
+    private int mapY(LivingEntity e){return top+MAP_Y+MAP_H/2+(int)Math.round((e.getZ()-minecraft.player.getZ())/96.0D*(MAP_H/2-8));}
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(button==0&&x>=left+MAP_X&&x<=left+MAP_X+MAP_W&&y>=top+MAP_Y&&y<=top+MAP_Y+MAP_H&&minecraft!=null&&minecraft.player!=null){
+            LivingEntity closest=null;double best=11*11;
+            for(LivingEntity e:tracked){double dx=mapX(e)-x,dy=mapY(e)-y,d=dx*dx+dy*dy;if(d<best){best=d;closest=e;}}
+            if(closest!=null){selectedId=closest.getUUID();return true;}
+        }
+        return super.mouseClicked(x,y,button);
+    }
+    @Override public void tick(){super.tick();if(--refreshTicks<=0)refreshTargets();}
+    @Override public void render(GuiGraphics g,int mx,int my,float partial){
+        renderBackground(g,mx,my,partial);
+        g.fill(left,top,left+W,top+H,0xF5101820);
+        g.fill(left,top,left+W,top+32,0xFF203746);
+        g.drawString(font,"MANTAH CORP  //  INTERACTIVE DINOSAUR RADAR",left+12,top+12,0xFFE7F4FA,false);
+        g.drawString(font,"Click an orange contact on the radar to select it.",left+18,top+44,0xFFFFC56E,false);
+        int x=left+MAP_X,y=top+MAP_Y;
+        g.fill(x,y,x+MAP_W,y+MAP_H,0xFF071018);
+        g.fill(x+MAP_W/2-1,y,x+MAP_W/2+1,y+MAP_H,0xFF294252);
+        g.fill(x,y+MAP_H/2-1,x+MAP_W,y+MAP_H/2+1,0xFF294252);
+        g.fill(x+MAP_W/4,y,x+MAP_W/4+1,y+MAP_H,0xFF1B303C);
+        g.fill(x+MAP_W*3/4,y,x+MAP_W*3/4+1,y+MAP_H,0xFF1B303C);
+        g.fill(x,y+MAP_H/4,x+MAP_W,y+MAP_H/4+1,0xFF1B303C);
+        g.fill(x,y+MAP_H*3/4,x+MAP_W,y+MAP_H*3/4+1,0xFF1B303C);
+        g.fill(x+MAP_W/2-3,y+MAP_H/2-3,x+MAP_W/2+4,y+MAP_H/2+4,0xFF55D8FF);
+        if(minecraft!=null&&minecraft.player!=null){
+            for(LivingEntity e:tracked){
+                int px=mapX(e),py=mapY(e);
+                if(px<x+4||px>x+MAP_W-4||py<y+4||py>y+MAP_H-4)continue;
+                boolean selected=e.getUUID().equals(selectedId);
+                if(selected)g.fill(px-6,py-6,px+7,py+7,0xFFFFFF55);
+                g.fill(px-2,py-2,px+3,py+3,selected?0xFFFFF06A:0xFFFF8138);
             }
         }
-
-        graphics.drawString(font, "TRACKED ANIMALS  (" + tracked.size() + ")", left + 255, top + 68, 0xFF8FD3E8, false);
-        for (int i = 0; i < Math.min(tracked.size(), 9); i++) {
-            LivingEntity entity = tracked.get(i);
-            String name = TrackingTagItem.displayName(entity.getCustomName().getString());
-            String line = name + "  " + entity.blockPosition().toShortString()
-                    + "  " + (int) Math.sqrt(minecraft.player.distanceToSqr(entity)) + "m";
-            graphics.drawString(font, font.plainSubstrByWidth(line, 228), left + 255, top + 88 + i * 18, 0xFFE7F4FA, false);
+        g.fill(left+252,top+66,left+508,top+250,0xFF101F29);
+        g.drawString(font,"TRACKED CONTACTS ("+tracked.size()+")",left+264,top+76,0xFF8FD3E8,false);
+        LivingEntity selected=selectedEntity();
+        if(selected!=null){
+            String name=TrackingTagItem.displayName(selected.getCustomName().getString());
+            g.drawString(font,"SELECTED DINOSAUR",left+264,top+102,0xFFFFC56E,false);
+            g.drawString(font,font.plainSubstrByWidth(name,230),left+264,top+121,0xFFE7F4FA,false);
+            g.drawString(font,"ENTITY ID: "+selected.getId(),left+264,top+143,0xFFB8C6CE,false);
+            g.drawString(font,"POSITION: "+selected.blockPosition().toShortString(),left+264,top+161,0xFFB8C6CE,false);
+            g.drawString(font,"DISTANCE: "+(int)Math.sqrt(minecraft.player.distanceToSqr(selected))+" blocks",left+264,top+179,0xFFB8C6CE,false);
+            g.drawString(font,"Use DEPLOY 4 DRONES to assign a squad.",left+264,top+211,0xFF8FD3E8,false);
+        }else{
+            g.drawString(font,"No contact selected",left+264,top+112,0xFFFFC56E,false);
+            g.drawString(font,"Click a marker on the radar.",left+264,top+132,0xFFB8C6CE,false);
+            g.drawString(font,"Orange = tracked dinosaur",left+264,top+174,0xFFFF8138,false);
+            g.drawString(font,"Blue = your position",left+264,top+192,0xFF55D8FF,false);
         }
-        if (tracked.isEmpty()) {
-            graphics.drawString(font, "No tagged dinosaurs detected in loaded nearby chunks.", left + 255, top + 92, 0xFFFFC56E, false);
-            graphics.drawString(font, "Use a Tracking Tag on a Jurassic Reborn dinosaur.", left + 255, top + 110, 0xFFB8C6CE, false);
-        }
-        graphics.drawString(font, "Orange = tracked dinosaur     Blue = your position", left + 18, top + 245, 0xFFB8C6CE, false);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.render(g,mx,my,partial);
     }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen(){return false;}
 }

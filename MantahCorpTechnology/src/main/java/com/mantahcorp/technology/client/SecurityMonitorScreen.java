@@ -1,99 +1,88 @@
 package com.mantahcorp.technology.client;
 
-import com.mantahcorp.technology.entity.BradEntity;
-import com.mantahcorp.technology.entity.CaptureDroneEntity;
+import com.mantahcorp.technology.block.ModBlocks;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.AABB;
-
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
-/** Read-only telemetry display for units inside the monitor's 8-block sensor cube. */
+/** Monitor console: discovers the local 8x8 monitor array and connected camera nodes. */
 public final class SecurityMonitorScreen extends Screen {
+    private static final int W=520,H=320;
     private final BlockPos monitorPos;
-    private final List<BradEntity> brads = new ArrayList<>();
-    private final List<CaptureDroneEntity> drones = new ArrayList<>();
-    private int left;
-    private int top;
-
-    public SecurityMonitorScreen(BlockPos monitorPos) {
-        super(Component.literal("Mantah Corp // Security Monitor"));
-        this.monitorPos = monitorPos.immutable();
-    }
-
-    @Override
-    protected void init() {
-        this.left = (this.width - 500) / 2;
-        this.top = (this.height - 300) / 2;
-        refreshUnits();
-        addRenderableWidget(Button.builder(Component.literal("REFRESH"), b -> {
-            refreshUnits();
-        }).bounds(left + 12, top + 264, 90, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("CLOSE"), b -> onClose())
-                .bounds(left + 398, top + 264, 90, 22).build());
-    }
-
-    private void refreshUnits() {
-        brads.clear();
-        drones.clear();
-        if (this.minecraft == null || this.minecraft.player == null) return;
-        var player = this.minecraft.player;
-        UUID owner = player.getUUID();
-        AABB sensor = new AABB(monitorPos).inflate(8.0D, 8.0D, 8.0D);
-        brads.addAll(player.level().getEntitiesOfClass(BradEntity.class, sensor,
-                brad -> owner.equals(brad.getOwnerUuid())));
-        drones.addAll(player.level().getEntitiesOfClass(CaptureDroneEntity.class, sensor,
-                drone -> owner.equals(drone.getOwnerUuid())));
-        brads.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
-        drones.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(left, top, left + 500, top + 300, 0xEE101820);
-        graphics.fill(left, top, left + 500, top + 32, 0xFF203746);
-        graphics.drawString(font, "MANTAH CORP  //  SECURITY MONITOR", left + 12, top + 12, 0xFFE7F4FA, false);
-        graphics.drawString(font, "MONITOR NODE: " + monitorPos.toShortString()
-                + "  |  SENSOR COVERAGE: 8 BLOCKS", left + 12, top + 42, 0xFFFFA23A, false);
-        graphics.drawString(font, "BRAD-X UNITS  (" + brads.size() + ")", left + 16, top + 66, 0xFF8FD3E8, false);
-        int row = 0;
-        for (BradEntity brad : brads) {
-            if (row >= 7) break;
-            String text = "BRAD #" + brad.getId() + "  " + brad.getOrderName()
-                    + "  BATTERY " + brad.getBatteryPercent() + "%  POS " + brad.blockPosition().toShortString();
-            graphics.drawString(font, text, left + 18, top + 84 + row * 17, 0xFFE7F4FA, false);
-            row++;
+    private final List<BlockPos> cameras=new ArrayList<>();
+    private final List<BlockPos> monitors=new ArrayList<>();
+    private int left,top;
+    public SecurityMonitorScreen(BlockPos pos){super(Component.literal("Mantah Corp // Security Monitor"));monitorPos=pos.immutable();}
+    @Override protected void init(){
+        left=Math.max(8,(width-W)/2);top=Math.max(8,(height-H)/2);
+        scanNetwork();
+        addRenderableWidget(Button.builder(Component.literal("RESCAN NETWORK"),b->{scanNetwork();rebuild();})
+                .bounds(left+12,top+282,130,22).build());
+        addRenderableWidget(Button.builder(Component.literal("DRONE CONTROL"),b->minecraft.setScreen(new ControlStationScreen(monitorPos)))
+                .bounds(left+270,top+282,112,22).build());
+        addRenderableWidget(Button.builder(Component.literal("CLOSE"),b->onClose())
+                .bounds(left+408,top+282,100,22).build());
+        for(int i=0;i<Math.min(cameras.size(),5);i++){
+            final BlockPos camera=cameras.get(i);
+            addRenderableWidget(Button.builder(Component.literal("OPEN CAMERA "+(i+1)),b->minecraft.setScreen(new SecurityCameraScreen(camera)))
+                    .bounds(left+370,top+82+i*34,132,22).build());
         }
-        graphics.drawString(font, "CONTAINMENT DRONES  (" + drones.size() + ")", left + 16, top + 214, 0xFFFFA23A, false);
-        Set<UUID> groups = new HashSet<>();
-        List<CaptureDroneEntity> squadLeads = new ArrayList<>();
-        for (CaptureDroneEntity drone : drones) {
-            UUID group = drone.getGroupUuid();
-            if (group != null && groups.add(group)) squadLeads.add(drone);
-        }
-        graphics.drawString(font, "ACTIVE SQUADS: " + groups.size()
-                + "  |  DRONES IN SENSOR RANGE: " + drones.size(), left + 18, top + 232, 0xFFE7F4FA, false);
-        int squadRow = 0;
-        for (CaptureDroneEntity lead : squadLeads) {
-            if (squadRow >= 2) break;
-            UUID target = lead.getTargetUuid();
-            String targetLabel = target == null ? "NO TARGET" : target.toString().substring(0, 8);
-            String state = lead.isCaptured() ? "CONTAINMENT ACTIVE" : "DEPLOYING";
-            graphics.drawString(font, "SQUAD " + (squadRow + 1) + "  TARGET " + targetLabel + "  " + state,
-                    left + 18, top + 247 + squadRow * 12, 0xFFFFC56E, false);
-            squadRow++;
-        }
-        super.render(graphics, mouseX, mouseY, partialTick);
     }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
+    private void scanNetwork(){
+        cameras.clear();monitors.clear();
+        if(minecraft==null||minecraft.level==null)return;
+        // Flood-fill touching monitor blocks; the whole connected array may span at most 8x8.
+        List<BlockPos> queue=new ArrayList<>();
+        queue.add(monitorPos);
+        int minX=monitorPos.getX(),maxX=minX,minZ=monitorPos.getZ(),maxZ=minZ;
+        for(int i=0;i<queue.size()&&i<64;i++){
+            BlockPos current=queue.get(i);
+            if(monitors.contains(current)||!minecraft.level.hasChunkAt(current)
+                    ||!minecraft.level.getBlockState(current).is(ModBlocks.SECURITY_MONITOR.get()))continue;
+            monitors.add(current.immutable());
+            for(BlockPos next:List.of(current.east(),current.west(),current.north(),current.south())){
+                int nMinX=Math.min(minX,next.getX()),nMaxX=Math.max(maxX,next.getX());
+                int nMinZ=Math.min(minZ,next.getZ()),nMaxZ=Math.max(maxZ,next.getZ());
+                if(nMaxX-nMinX>7||nMaxZ-nMinZ>7||queue.contains(next)||monitors.contains(next))continue;
+                if(minecraft.level.hasChunkAt(next)&&minecraft.level.getBlockState(next).is(ModBlocks.SECURITY_MONITOR.get())){
+                    minX=nMinX;maxX=nMaxX;minZ=nMinZ;maxZ=nMaxZ;queue.add(next);
+                }
+            }
+        }
+        for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-3;y<=monitorPos.getY()+3;y++){
+            BlockPos p=new BlockPos(x,y,z);
+            if(minecraft.level.hasChunkAt(p)&&minecraft.level.getBlockState(p).is(ModBlocks.SECURITY_CAMERA.get()))
+                cameras.add(p.immutable());
+        }
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float partial){
+        renderBackground(g,mx,my,partial);
+        g.fill(left,top,left+W,top+H,0xF5101820);
+        g.fill(left,top,left+W,top+32,0xFF203746);
+        g.drawString(font,"MANTAH CORP  //  SECURITY NETWORK CONSOLE",left+12,top+12,0xFFE7F4FA,false);
+        g.fill(left+12,top+42,left+508,top+72,0xFF142A35);
+        g.drawString(font,"MONITOR NODE: "+monitorPos.toShortString()+"   NETWORK FOOTPRINT: 8 x 8 BLOCKS",left+20,top+53,0xFF8FD3E8,false);
+        g.drawString(font,"CONNECTED MONITORS: "+monitors.size(),left+18,top+84,0xFF55D8FF,false);
+        g.drawString(font,"CAMERAS IN NETWORK AREA: "+cameras.size(),left+18,top+106,0xFFFFC56E,false);
+        g.drawString(font,"CAMERA NODES",left+18,top+139,0xFF8FD3E8,false);
+        if(cameras.isEmpty()){
+            g.fill(left+16,top+157,left+504,top+246,0xFF1A2228);
+            g.drawString(font,"NO CAMERAS DETECTED IN THIS 8 x 8 MONITOR ARRAY",left+28,top+179,0xFFFFC56E,false);
+            g.drawString(font,"Use the Security Connector: select this monitor, then click a camera.",left+28,top+201,0xFFB8C6CE,false);
+        }else{
+            for(int i=0;i<Math.min(cameras.size(),5);i++){
+                BlockPos p=cameras.get(i);
+                g.fill(left+18,top+157+i*24,left+504,top+179+i*24,0xFF14232D);
+                g.drawString(font,"CAM "+(i+1)+"  //  "+p.toShortString(),left+28,top+164+i*24,0xFFE7F4FA,false);
+            }
+            if(cameras.size()>5)g.drawString(font,"+"+(cameras.size()-5)+" additional camera(s) in this network",left+28,top+257,0xFFB8C6CE,false);
+        }
+        g.drawString(font,"Camera buttons open each node's detection console.",left+18,top+264,0xFF8499A5,false);
+        super.render(g,mx,my,partial);
+    }
+    @Override public boolean isPauseScreen(){return false;}
 }

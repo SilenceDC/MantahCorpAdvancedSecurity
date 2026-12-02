@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /** World-persistent paddock polygons and registered security-camera positions. */
 public final class PaddockSavedData extends SavedData {
@@ -24,6 +25,8 @@ public final class PaddockSavedData extends SavedData {
 
     private final Map<String, Paddock> paddocks = new LinkedHashMap<>();
     private final Set<BlockPos> cameras = new LinkedHashSet<>();
+    private final Map<BlockPos, Set<BlockPos>> networkLinks = new LinkedHashMap<>();
+    private final Map<UUID, BlockPos> pendingConnectorAnchors = new LinkedHashMap<>();
 
     public static PaddockSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
@@ -91,6 +94,75 @@ public final class PaddockSavedData extends SavedData {
         return cameras.stream().map(BlockPos::immutable).toList();
     }
 
+
+    public void beginConnectorLink(UUID player, BlockPos monitor) {
+        pendingConnectorAnchors.put(player, monitor.immutable());
+        setDirty();
+    }
+    public BlockPos getConnectorAnchor(UUID player) {
+        BlockPos pos = pendingConnectorAnchors.get(player);
+        return pos == null ? null : pos.immutable();
+    }
+    public void clearConnectorAnchor(UUID player) {
+        if (pendingConnectorAnchors.remove(player) != null) setDirty();
+    }
+    public boolean connectSecurityNode(UUID player, BlockPos target) {
+        BlockPos anchor = pendingConnectorAnchors.get(player);
+        if (anchor == null || anchor.equals(target)
+                || Math.abs(anchor.getX() - target.getX()) > 7
+                || Math.abs(anchor.getZ() - target.getZ()) > 7
+                || Math.abs(anchor.getY() - target.getY()) > 8) return false;
+        networkLinks.computeIfAbsent(anchor.immutable(), ignored -> new LinkedHashSet<>()).add(target.immutable());
+        networkLinks.computeIfAbsent(target.immutable(), ignored -> new LinkedHashSet<>()).add(anchor.immutable());
+        pendingConnectorAnchors.remove(player);
+        setDirty();
+        return true;
+    }
+    public Set<BlockPos> getConnectedSecurityNodes(BlockPos start) {
+        Set<BlockPos> visited = new LinkedHashSet<>();
+        List<BlockPos> queue = new ArrayList<>();
+        queue.add(start.immutable());
+        for (int i = 0; i < queue.size() && i < 128; i++) {
+            BlockPos current = queue.get(i);
+            if (!visited.add(current)) continue;
+            for (BlockPos next : networkLinks.getOrDefault(current, Set.of()))
+                if (!visited.contains(next) && queue.size() < 128) queue.add(next);
+        }
+        return Set.copyOf(visited);
+    }
+    public List<BlockPos> getLinkedMonitors(BlockPos device, ServerLevel level) {
+        List<BlockPos> result = new ArrayList<>();
+        for (BlockPos candidate : getConnectedSecurityNodes(device)) {
+            if (level.hasChunkAt(candidate)
+                    && level.getBlockState(candidate).is(com.mantahcorp.technology.block.ModBlocks.SECURITY_MONITOR.get()))
+                result.add(candidate.immutable());
+        }
+        return result;
+    }
+    /** Automatically daisy-chain adjacent monitors, capped to an 8x8 footprint. */
+    public void connectAdjacentMonitors(ServerLevel level, BlockPos pos) {
+        for (int dx=-1; dx<=1; dx++) for (int dy=-1; dy<=1; dy++) for (int dz=-1; dz<=1; dz++) {
+            if (dx==0 && dy==0 && dz==0) continue;
+            if (Math.abs(dx)+Math.abs(dz)!=1) continue;
+            BlockPos neighbor=pos.offset(dx,dy,dz);
+            if (!level.hasChunkAt(neighbor) || !level.getBlockState(neighbor).is(com.mantahcorp.technology.block.ModBlocks.SECURITY_MONITOR.get())) continue;
+            Set<BlockPos> component=getConnectedSecurityNodes(neighbor);
+            int minX=pos.getX(),maxX=pos.getX(),minZ=pos.getZ(),maxZ=pos.getZ();
+            for(BlockPos member:component){minX=Math.min(minX,member.getX());maxX=Math.max(maxX,member.getX());minZ=Math.min(minZ,member.getZ());maxZ=Math.max(maxZ,member.getZ());}
+            if(maxX-minX>7||maxZ-minZ>7)continue;
+            networkLinks.computeIfAbsent(pos.immutable(),ignored->new LinkedHashSet<>()).add(neighbor.immutable());
+            networkLinks.computeIfAbsent(neighbor.immutable(),ignored->new LinkedHashSet<>()).add(pos.immutable());
+            setDirty();
+        }
+    }
+
+    public void unregisterSecurityNode(BlockPos pos) {
+        boolean changed = networkLinks.remove(pos) != null;
+        for (Set<BlockPos> links : networkLinks.values()) changed |= links.remove(pos);
+        changed |= cameras.remove(pos);
+        if (changed) setDirty();
+    }
+
     private static String key(String name) {
         return cleanName(name).toLowerCase(Locale.ROOT);
     }
@@ -122,6 +194,15 @@ public final class PaddockSavedData extends SavedData {
             CompoundTag camera = cameraTags.getCompound(i);
             data.cameras.add(new BlockPos(camera.getInt("x"), camera.getInt("y"), camera.getInt("z")));
         }
+
+        ListTag linkTags = tag.getList("securityLinks", Tag.TAG_COMPOUND);
+        for (int i = 0; i < linkTags.size(); i++) {
+            CompoundTag entry = linkTags.getCompound(i);
+            BlockPos from = new BlockPos(entry.getInt("fx"), entry.getInt("fy"), entry.getInt("fz"));
+            BlockPos to = new BlockPos(entry.getInt("tx"), entry.getInt("ty"), entry.getInt("tz"));
+            data.networkLinks.computeIfAbsent(from, ignored -> new LinkedHashSet<>()).add(to);
+        }
+
         return data;
     }
 
@@ -154,6 +235,17 @@ public final class PaddockSavedData extends SavedData {
             cameraTags.add(camera);
         }
         tag.put("cameras", cameraTags);
+
+        ListTag linkTags = new ListTag();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : networkLinks.entrySet()) {
+            for (BlockPos target : entry.getValue()) {
+                CompoundTag link = new CompoundTag();
+                link.putInt("fx", entry.getKey().getX()); link.putInt("fy", entry.getKey().getY()); link.putInt("fz", entry.getKey().getZ());
+                link.putInt("tx", target.getX()); link.putInt("ty", target.getY()); link.putInt("tz", target.getZ());
+                linkTags.add(link);
+            }
+        }
+        tag.put("securityLinks", linkTags);
         return tag;
     }
 

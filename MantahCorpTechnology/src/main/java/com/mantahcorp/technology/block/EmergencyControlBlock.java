@@ -1,6 +1,7 @@
 package com.mantahcorp.technology.block;
 
 import net.minecraft.core.BlockPos;
+import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.core.particles.ParticleTypes;
@@ -48,6 +49,12 @@ public final class EmergencyControlBlock extends Block {
         if (level instanceof ServerLevel serverLevel) {
             boolean enabled = !state.getValue(LIT);
             serverLevel.setBlock(pos, state.setValue(LIT, enabled), 3);
+            for (BlockPos linked : PaddockSavedData.get(serverLevel).getConnectedSecurityNodes(pos)) {
+                if (linked.equals(pos) || !serverLevel.hasChunkAt(linked)) continue;
+                BlockState linkedState = serverLevel.getBlockState(linked);
+                if (linkedState.getBlock() instanceof EmergencyControlBlock)
+                    serverLevel.setBlock(linked, linkedState.setValue(LIT, enabled), 3);
+            }
             String message = enabled
                     ? "[MANTAH CORP // EMERGENCY] PARK LOCKDOWN ACTIVATED. Security personnel respond immediately."
                     : "[MANTAH CORP // EMERGENCY] LOCKDOWN RELEASED. Resume normal park operations.";

@@ -1,6 +1,7 @@
 package com.mantahcorp.technology.block;
 
 import com.mantahcorp.technology.client.ControlStationScreen;
+import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -16,7 +17,9 @@ public final class SecurityControlBlock extends Block {
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
-        BlockPos monitor = findLinkedMonitor(level, pos);
+        BlockPos monitor = level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                ? PaddockSavedData.get(serverLevel).getLinkedMonitors(pos, serverLevel).stream().findFirst().orElse(null)
+                : findNearbyMonitor(level, pos);
         if (monitor == null) {
             if (!level.isClientSide()) {
                 player.sendSystemMessage(Component.literal(
@@ -30,7 +33,7 @@ public final class SecurityControlBlock extends Block {
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
-    private static BlockPos findLinkedMonitor(Level level, BlockPos control) {
+    private static BlockPos findNearbyMonitor(Level level, BlockPos control) {
         BlockPos best = null;
         double bestDistance = 64.01D;
         for (int dx = -8; dx <= 8; dx++) {
@@ -38,7 +41,7 @@ public final class SecurityControlBlock extends Block {
                 for (int dz = -8; dz <= 8; dz++) {
                     BlockPos candidate = control.offset(dx, dy, dz);
                     double distance = control.distSqr(candidate);
-                    if (distance <= 64.0D && distance < bestDistance && level.hasChunkAt(candidate)
+                    if (Math.abs(dx) <= 7 && Math.abs(dz) <= 7 && Math.abs(dy) <= 8 && distance < bestDistance && level.hasChunkAt(candidate)
                             && level.getBlockState(candidate).is(ModBlocks.SECURITY_MONITOR.get())) {
                         best = candidate.immutable();
                         bestDistance = distance;

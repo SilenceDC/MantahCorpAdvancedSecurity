@@ -22,7 +22,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class SecurityCameraBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    // Keep the bracket and housing inside the block's visual/collision footprint.\n    private static final VoxelShape SHAPE = Block.box(2.0D, 4.0D, 1.0D, 14.0D, 15.0D, 16.0D);
+    // Keep the bracket and housing inside the block's visual/collision footprint.
+    private static final VoxelShape SHAPE = Block.box(2.0D, 4.0D, 1.0D, 14.0D, 15.0D, 16.0D);
 
     public SecurityCameraBlock(Properties properties) {
         super(properties);
@@ -65,7 +66,7 @@ public final class SecurityCameraBlock extends Block {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!level.isClientSide() && !newState.is(this) && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            PaddockSavedData.get(serverLevel).unregisterCamera(pos);
+            PaddockSavedData.get(serverLevel).unregisterSecurityNode(pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
