@@ -2,8 +2,11 @@ name: Build Mantah Corp Mod
 
 on:
   push:
+    branches:
+      - main
+      - security-stations-and-performance
     paths:
-      - "source-parts/*.b64"
+      - "MantahCorpTechnology/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -15,7 +18,7 @@ jobs:
     name: Compile Minecraft mod
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out source
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -29,28 +32,6 @@ jobs:
         with:
           gradle-version: "9.2.1"
 
-      - name: Reassemble and extract source
-        run: |
-          test "$(find source-parts -maxdepth 1 -name 'part*.b64' | wc -l)" -eq 45
-          cat source-parts/part*.b64 > /tmp/mantahcorp-source.zip.gz.b64
-          base64 --decode /tmp/mantahcorp-source.zip.gz.b64 > /tmp/mantahcorp-source.zip.gz
-          gzip --test /tmp/mantahcorp-source.zip.gz
-          gzip --decompress --stdout /tmp/mantahcorp-source.zip.gz > /tmp/mantahcorp-source.zip
-          unzip -q /tmp/mantahcorp-source.zip -d .
-          test -f MantahCorpTechnology/build.gradle
-          test -f MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
-
-      - name: Check out editable development source
-        uses: actions/checkout@v4
-        with:
-          ref: extracted-source
-          path: development-source
-
-      - name: Use edited development source
-        run: |
-          rm -rf MantahCorpTechnology
-          cp -R development-source/MantahCorpTechnology ./MantahCorpTechnology
-
       - name: Apply GeckoLib 4.9.5 compatibility fix
         run: |
           sed -i '/GeckoLib/d' MantahCorpTechnology/src/main/java/com/mantahcorp/technology/MantahCorpTechnology.java
@@ -59,7 +40,6 @@ jobs:
       - name: Validate resources
         run: python3 MantahCorpTechnology/tools/validate_project.py
 
-      # Build latest edited branch with NeoForge-safe tablet opening.
       - name: Build mod JAR
         working-directory: MantahCorpTechnology
         run: gradle --no-daemon clean build
