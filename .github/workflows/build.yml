@@ -10,6 +10,10 @@ on:
     paths:
       - "MantahCorpTechnology/**"
       - ".github/workflows/build.yml"
+  pull_request:
+    paths:
+      - "MantahCorpTechnology/**"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
