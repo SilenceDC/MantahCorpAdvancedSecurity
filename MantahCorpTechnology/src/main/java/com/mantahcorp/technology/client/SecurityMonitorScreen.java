@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Monitor console: discovers the local 8x8 monitor array and connected camera nodes. */
+/** Monitor console: discovers the local 8x8 monitor array and connected camera nodes. All scans are bounded to the monitor footprint. */
 public final class SecurityMonitorScreen extends Screen {
     private static final int W=520,H=320;
     private final BlockPos monitorPos;
