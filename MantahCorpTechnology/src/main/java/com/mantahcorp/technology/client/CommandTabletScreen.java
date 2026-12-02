@@ -173,7 +173,7 @@ public final class CommandTabletScreen extends Screen {
         }
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        renderBackground(g, mx, my, partial);
+        g.fill(0, 0, width, height, 0xC0081016);
         g.fill(left, top, left + PANEL_W, top + PANEL_H, 0xF5101820);
         g.fill(left, top, left + PANEL_W, top + 32, 0xFF203746);
         g.fill(left + 8, top + 36, left + 162, top + 238, 0xFF111F29);

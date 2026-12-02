@@ -53,14 +53,14 @@ public final class SecurityMonitorScreen extends Screen {
                 }
             }
         }
-        for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-3;y<=monitorPos.getY()+3;y++){
+        minX=Math.min(minX,monitorPos.getX()-7);maxX=Math.max(maxX,monitorPos.getX()+7);\n        minZ=Math.min(minZ,monitorPos.getZ()-7);maxZ=Math.max(maxZ,monitorPos.getZ()+7);\n        for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-8;y<=monitorPos.getY()+8;y++){
             BlockPos p=new BlockPos(x,y,z);
             if(minecraft.level.hasChunkAt(p)&&minecraft.level.getBlockState(p).is(ModBlocks.SECURITY_CAMERA.get()))
                 cameras.add(p.immutable());
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        renderBackground(g,mx,my,partial);
+        g.fill(0,0,width,height,0xC0081016);
         g.fill(left,top,left+W,top+H,0xF5101820);
         g.fill(left,top,left+W,top+32,0xFF203746);
         g.drawString(font,"MANTAH CORP  //  SECURITY NETWORK CONSOLE",left+12,top+12,0xFFE7F4FA,false);

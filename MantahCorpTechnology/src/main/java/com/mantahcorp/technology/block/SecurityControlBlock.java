@@ -17,9 +17,13 @@ public final class SecurityControlBlock extends Block {
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
-        BlockPos monitor = level instanceof net.minecraft.server.level.ServerLevel serverLevel
-                ? PaddockSavedData.get(serverLevel).getLinkedMonitors(pos, serverLevel).stream().findFirst().orElse(null)
-                : findNearbyMonitor(level, pos);
+        BlockPos monitor = null;
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            monitor = PaddockSavedData.get(serverLevel).getLinkedMonitors(pos, serverLevel)
+                    .stream().findFirst().orElse(null);
+        }
+        // A connector link is optional: a nearby monitor is a valid direct local connection.
+        if (monitor == null) monitor = findNearbyMonitor(level, pos);
         if (monitor == null) {
             if (!level.isClientSide()) {
                 player.sendSystemMessage(Component.literal(
