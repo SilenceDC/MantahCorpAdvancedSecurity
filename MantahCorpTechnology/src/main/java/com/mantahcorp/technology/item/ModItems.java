@@ -35,6 +35,8 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.EMERGENCY_CONTROL.get(), new Item.Properties()));
     public static final Supplier<Item> BRAD_DOCK_ITEM = ITEMS.register("brad_charging_dock",
             () -> new BlockItem(ModBlocks.BRAD_DOCK.get(), new Item.Properties()));
+    public static final Supplier<Item> PADDOCK_PERIMETER_TOOL = ITEMS.register("paddock_perimeter_tool",
+            () -> new PaddockPerimeterToolItem(new Item.Properties().stacksTo(1)));
 
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
@@ -50,6 +52,7 @@ public final class ModItems {
                         output.accept(BRAD_DOCK_ITEM.get());
                         output.accept(SECURITY_MONITOR_ITEM.get());
                         output.accept(SECURITY_CONTROL_STATION_ITEM.get());
+                        output.accept(PADDOCK_PERIMETER_TOOL.get());
                     })
                     .build());
 
