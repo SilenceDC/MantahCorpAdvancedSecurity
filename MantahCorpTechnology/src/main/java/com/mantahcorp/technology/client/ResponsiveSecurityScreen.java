@@ -34,7 +34,7 @@ public abstract class ResponsiveSecurityScreen extends Screen {
     }
 
     protected final void finishResponsiveRender(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, toUiX(mouseX), toUiY(mouseY), partialTick);
+        super.render(graphics, (int) Math.round(toUiX(mouseX)), (int) Math.round(toUiY(mouseY)), partialTick);
         graphics.pose().popPose();
     }
 
