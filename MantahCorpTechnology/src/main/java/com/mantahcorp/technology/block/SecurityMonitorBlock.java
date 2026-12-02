@@ -13,7 +13,7 @@ public final class SecurityMonitorBlock extends Block {
     public SecurityMonitorBlock(Properties properties) { super(properties); }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
         if (level.isClientSide()) {
             net.minecraft.client.Minecraft.getInstance().setScreen(new SecurityMonitorScreen(pos));
