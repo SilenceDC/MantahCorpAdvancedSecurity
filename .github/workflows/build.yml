@@ -10,6 +10,7 @@ on:
       - lightweight-park-security-systems
       - paddock-escape-alerts-release
       - repair/tablet-camera-monitor
+      - fix/ui-blur-and-3d-control-station
     paths:
       - "MantahCorpTechnology/**"
       - ".github/workflows/build.yml"
