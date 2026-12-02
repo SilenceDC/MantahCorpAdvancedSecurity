@@ -38,7 +38,7 @@ public final class PaddockEscapeMonitor {
         long scanCycle = Math.floorDiv(now, SCAN_INTERVAL_TICKS);
         if (now % SCAN_INTERVAL_TICKS == 0) {
             pruneOldEntries(ACTIVE_ALERTS, now);
-            pruneOldEntries(LAST_OUTSIDE_SCAN, scanCycle);
+            pruneOldEntries(LAST_OUTSIDE_SCAN, scanCycle * SCAN_INTERVAL_TICKS);
             OUTSIDE_CONFIRMATIONS.keySet().removeIf(key -> !LAST_OUTSIDE_SCAN.containsKey(key));
         }
 
