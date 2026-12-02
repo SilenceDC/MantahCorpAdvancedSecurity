@@ -53,7 +53,7 @@ public final class PaddockEscapeMonitor {
                     CAMERA_RANGE_HORIZONTAL, CAMERA_RANGE_VERTICAL, CAMERA_RANGE_HORIZONTAL);
             for (LivingEntity dinosaur : level.getEntitiesOfClass(LivingEntity.class, sensor,
                     entity -> entity.isAlive() && JurassicRebornBridge.isDinosaur(entity))) {
-                String alertKey = paddock.name().toLowerCase(java.util.Locale.ROOT) + "|" + dinosaur.getUUID();
+                String alertKey = level.dimension().location() + "|" + paddock.name().toLowerCase(java.util.Locale.ROOT) + "|" + dinosaur.getUUID();
                 if (paddock.contains(dinosaur.blockPosition())) {
                     ACTIVE_ALERTS.remove(alertKey);
                     continue;
