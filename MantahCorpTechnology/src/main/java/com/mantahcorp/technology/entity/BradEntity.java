@@ -42,6 +42,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<String> SYNC_ORDER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SYNC_NAME = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> SYNC_BATTERY = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> SYNC_OWNER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private UUID ownerUuid;
@@ -83,6 +84,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         builder.define(SYNC_ORDER, Order.FOLLOW.name());
         builder.define(SYNC_NAME, "Unnamed Patrol");
         builder.define(SYNC_BATTERY, 100);
+        builder.define(SYNC_OWNER, "");
     }
 
     private void syncClientState() {
@@ -95,6 +97,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.entityData.set(SYNC_ORDER, this.order.name());
         this.entityData.set(SYNC_NAME, this.patrolName);
         this.entityData.set(SYNC_BATTERY, getBatteryPercent());
+        this.entityData.set(SYNC_OWNER, this.ownerUuid == null ? "" : this.ownerUuid.toString());
     }
 
     @Override
@@ -105,11 +108,17 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     public void setOwner(Player player) {
         this.ownerUuid = player.getUUID();
+        this.entityData.set(SYNC_OWNER, this.ownerUuid.toString());
         this.setCustomName(Component.literal("BRAD-X"));
         this.setCustomNameVisible(true);
     }
 
-    public UUID getOwnerUuid() { return this.ownerUuid; }
+    public UUID getOwnerUuid() {
+        if (!this.level().isClientSide()) return this.ownerUuid;
+        String value = this.entityData.get(SYNC_OWNER);
+        if (value.isEmpty()) return null;
+        try { return UUID.fromString(value); } catch (IllegalArgumentException ignored) { return null; }
+    }
     public String getPatrolName() { return this.level().isClientSide() ? this.entityData.get(SYNC_NAME) : this.patrolName; }
     public int getPatrolWaypointCount() { return getPatrolWaypoints().size(); }
     public int getPatrolWaypointIndex() { return this.patrolWaypointIndex; }
@@ -152,7 +161,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public boolean isOwnedBy(Player player) {
-        return this.ownerUuid != null && this.ownerUuid.equals(player.getUUID());
+        UUID owner = getOwnerUuid();
+        return owner != null && owner.equals(player.getUUID());
     }
 
     public void commandFollow(Player player) {
