@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.lwjgl.glfw.GLFW;
 
 /** Mouse-operated 8x8 drone destination pad linked to a nearby security monitor. */
-public final class ControlStationScreen extends Screen {
+public final class ControlStationScreen extends ResponsiveSecurityScreen {
     private final BlockPos monitorPos;
     private int left;
     private int top;
@@ -71,7 +71,7 @@ public final class ControlStationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, 0xC0081016);
+        beginResponsiveRender(graphics);
         graphics.fill(left, top, left + 430, top + 300, 0xEE101820);
         graphics.fill(left, top, left + 430, top + 32, 0xFF203746);
         graphics.drawString(font, "MANTAH CORP  //  REMOTE DRONE CONTROL", left + 12, top + 12, 0xFFE7F4FA, false);
@@ -84,7 +84,7 @@ public final class ControlStationScreen extends Screen {
         graphics.drawString(font, lastCommand, left + 220, top + 148, 0xFFFFC56E, false);
         graphics.drawString(font, "Destination Y is set one block above the monitor level.",
                 left + 220, top + 176, 0xFFB8C6CE, false);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        finishResponsiveRender(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

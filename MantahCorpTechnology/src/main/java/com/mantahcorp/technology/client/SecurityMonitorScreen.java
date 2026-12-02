@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Monitor console: discovers the local 8x8 monitor array and connected camera nodes. All scans are bounded to the monitor footprint. */
-public final class SecurityMonitorScreen extends Screen {
+public final class SecurityMonitorScreen extends ResponsiveSecurityScreen {
     private static final int W=520,H=320;
     private final BlockPos monitorPos;
     private final List<BlockPos> cameras=new ArrayList<>();
@@ -18,7 +18,7 @@ public final class SecurityMonitorScreen extends Screen {
     private int left,top;
     public SecurityMonitorScreen(BlockPos pos){super(Component.literal("Mantah Corp // Security Monitor"));monitorPos=pos.immutable();}
     @Override protected void init(){
-        left=Math.max(8,(width-W)/2);top=Math.max(8,(height-H)/2);
+        setupResponsiveLayout(W,H);left=0;top=0;
         scanNetwork();
         addRenderableWidget(Button.builder(Component.literal("RESCAN NETWORK"),b->rebuildWidgets())
                 .bounds(left+12,top+282,130,22).build());
@@ -62,7 +62,7 @@ public final class SecurityMonitorScreen extends Screen {
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        g.fill(0,0,width,height,0xC0081016);
+        beginResponsiveRender(g);
         g.fill(left,top,left+W,top+H,0xF5101820);
         g.fill(left,top,left+W,top+32,0xFF203746);
         g.drawString(font,"MANTAH CORP  //  SECURITY NETWORK CONSOLE",left+12,top+12,0xFFE7F4FA,false);
@@ -84,7 +84,7 @@ public final class SecurityMonitorScreen extends Screen {
             if(cameras.size()>5)g.drawString(font,"+"+(cameras.size()-5)+" additional camera(s) in this network",left+28,top+257,0xFFB8C6CE,false);
         }
         g.drawString(font,"Camera buttons open each node's detection console.",left+18,top+264,0xFF8499A5,false);
-        super.render(g,mx,my,partial);
+        finishResponsiveRender(g,mx,my,partial);
     }
     @Override public boolean isPauseScreen(){return false;}
 }

@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Responsive, non-overlapping command tablet. World/entity queries are tick-cached, never run in render(). */
-public final class CommandTabletScreen extends Screen {
+public final class CommandTabletScreen extends ResponsiveSecurityScreen {
     private static final int PANEL_W = 540, PANEL_H = 330;
     private final List<BradEntity> brads = new ArrayList<>();
     private int selectedId = -1, selectedWaypoint, left, top, cachedDroneCount, droneRefreshTicks = 19, lastRouteCount = -1;
@@ -173,7 +173,7 @@ public final class CommandTabletScreen extends Screen {
         }
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, width, height, 0xC0081016);
+        beginResponsiveRender(g);
         g.fill(left, top, left + PANEL_W, top + PANEL_H, 0xF5101820);
         g.fill(left, top, left + PANEL_W, top + 32, 0xFF203746);
         g.fill(left + 8, top + 36, left + 162, top + 238, 0xFF111F29);
@@ -202,7 +202,7 @@ public final class CommandTabletScreen extends Screen {
             g.drawString(font, "Drones nearby: " + cachedDroneCount, left + 14, top + 222, 0xFFB8C6CE, false);
             g.drawString(font, "Select a dinosaur to order a BRAD medical scan or tranquilizer gas.", left + 174, top + 232, 0xFF8499A5, false);
         }
-        super.render(g, mx, my, partial);
+        finishResponsiveRender(g, mx, my, partial);
     }
     @Override public boolean isPauseScreen() { return false; }
 }

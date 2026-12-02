@@ -20,7 +20,7 @@ import java.util.List;
  * The camera does not render another view of the world. It performs one bounded
  * entity query every five seconds, and only while this screen is open.
  */
-public final class SecurityCameraScreen extends Screen {
+public final class SecurityCameraScreen extends ResponsiveSecurityScreen {
     private static final double SENSOR_HORIZONTAL_RANGE = 32.0D;
     private static final double SENSOR_VERTICAL_RANGE = 18.0D;
     private static final int SCAN_INTERVAL_TICKS = 100; // 5 seconds at 20 TPS
@@ -82,7 +82,7 @@ public final class SecurityCameraScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, 0xC0081016);
+        beginResponsiveRender(graphics);
 
         graphics.fill(left, top, left + 460, top + 270, 0xEE101820);
         graphics.fill(left, top, left + 460, top + 32, 0xFF203746);
@@ -134,7 +134,7 @@ public final class SecurityCameraScreen extends Screen {
 
         graphics.drawString(font, "Sensor-only detection. No CCTV rendering or background scans.",
                 left + 14, top + 215, 0xFF8499A5, false);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        finishResponsiveRender(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
