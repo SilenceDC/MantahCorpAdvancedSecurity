@@ -14,5 +14,6 @@
   "block.mantahcorptech.security_camera": "Mantah Corp Security Camera",
   "item.mantahcorptech.security_camera": "Mantah Corp Security Camera",
   "block.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
-  "item.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel"
+  "item.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
+  "item.mantahcorptech.paddock_perimeter_tool": "Paddock Perimeter Tool"
 }
