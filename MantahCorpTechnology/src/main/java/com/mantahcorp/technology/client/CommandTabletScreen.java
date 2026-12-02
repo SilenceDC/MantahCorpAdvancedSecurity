@@ -104,7 +104,10 @@ public final class CommandTabletScreen extends Screen {
             if (this.minecraft != null) this.minecraft.setScreen(new DinosaurSelectionScreen(this));
         });
         addButton("Recall drones", left + 422, actionsY, 78, () -> run("recalldrones"));
-        addButton("Move drones to aimed block", left + 12, top + 230, 190, () -> sendDronesToAimedBlock());
+        addButton("Tracking map", left + 12, top + 230, 112, () -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new TrackingScreen());
+        });
+        addButton("Move drones to aimed block", left + 130, top + 230, 190, () -> sendDronesToAimedBlock());
     }
 
     private void addButton(String label, int x, int y, int width, Runnable action) {
