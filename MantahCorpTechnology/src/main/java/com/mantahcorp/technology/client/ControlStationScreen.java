@@ -35,7 +35,7 @@ public final class ControlStationScreen extends Screen {
                 final int dz = z - 4;
                 int worldX = monitorPos.getX() + dx;
                 int worldZ = monitorPos.getZ() + dz;
-                String label = (x == 4 && z == 4) ? "⌖" : "·";
+                String label = (x == 4 && z == 4) ? "+" : ".";
                 addRenderableWidget(Button.builder(Component.literal(label), b -> sendDestination(worldX, worldZ))
                         .bounds(gridX + x * 22, gridY + z * 22, 20, 20).build());
             }
