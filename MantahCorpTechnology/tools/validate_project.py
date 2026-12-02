@@ -88,6 +88,7 @@ expected_lang_keys = [
     "item.mantahcorptech.security_camera",
     "block.mantahcorptech.emergency_control_panel",
     "item.mantahcorptech.emergency_control_panel",
+    "item.mantahcorptech.paddock_perimeter_tool",
 ]
 for key in expected_lang_keys:
     if key not in lang:
