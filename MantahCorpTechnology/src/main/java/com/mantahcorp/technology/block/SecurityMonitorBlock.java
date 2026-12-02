@@ -1,5 +1,6 @@
 package com.mantahcorp.technology.block;
 
+import com.mantahcorp.technology.client.ControlStationScreen;
 import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,8 +16,9 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Physical 3D security display. The screen faces the player when placed,
- * rather than being permanently fixed to the north side of the block.
+ * Physical 3D security display. Its screen faces the player when placed.
+ * Operator controls are available from the display only when a separate
+ * Security Keyboard is connected nearby or through the saved connector network.
  */
 public final class SecurityMonitorBlock extends HorizontalDirectionalBlock {
     public SecurityMonitorBlock(Properties properties) {
@@ -51,10 +53,40 @@ public final class SecurityMonitorBlock extends HorizontalDirectionalBlock {
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                             Player player, BlockHitResult hit) {
-        if (!level.isClientSide()) {
+        if (!hasConnectedKeyboard(level, pos)) {
+            if (!level.isClientSide()) {
+                player.sendSystemMessage(Component.literal(
+                        "MANTAH CORP DISPLAY: NO KEYBOARD LINK. Place a Security Keyboard within 8 x 8 blocks or connect it using the Security Connector."));
+            }
+            return InteractionResult.CONSUME;
+        }
+
+        if (level.isClientSide()) {
+            net.minecraft.client.Minecraft.getInstance().setScreen(new ControlStationScreen(pos));
+        } else {
             player.sendSystemMessage(Component.literal(
-                    "MANTAH CORP DISPLAY: Use the separate Security Keyboard to operate this monitor."));
+                    "MANTAH CORP DISPLAY: KEYBOARD LINK VERIFIED  //  OPERATOR CONTROLS ONLINE"));
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    private static boolean hasConnectedKeyboard(Level level, BlockPos monitor) {
+        if (level instanceof ServerLevel serverLevel
+                && !PaddockSavedData.get(serverLevel).getLinkedMonitors(monitor, serverLevel).isEmpty()) {
+            return true;
+        }
+
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dy = -8; dy <= 8; dy++) {
+                for (int dz = -7; dz <= 7; dz++) {
+                    BlockPos candidate = monitor.offset(dx, dy, dz);
+                    if (level.hasChunkAt(candidate)
+                            && level.getBlockState(candidate).is(ModBlocks.SECURITY_KEYBOARD.get())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }
