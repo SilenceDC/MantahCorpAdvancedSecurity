@@ -53,7 +53,9 @@ public final class SecurityMonitorScreen extends Screen {
                 }
             }
         }
-        minX=Math.min(minX,monitorPos.getX()-7);maxX=Math.max(maxX,monitorPos.getX()+7);\n        minZ=Math.min(minZ,monitorPos.getZ()-7);maxZ=Math.max(maxZ,monitorPos.getZ()+7);\n        for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-8;y<=monitorPos.getY()+8;y++){
+        minX=Math.min(minX,monitorPos.getX()-7);maxX=Math.max(maxX,monitorPos.getX()+7);
+        minZ=Math.min(minZ,monitorPos.getZ()-7);maxZ=Math.max(maxZ,monitorPos.getZ()+7);
+        for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-8;y<=monitorPos.getY()+8;y++){
             BlockPos p=new BlockPos(x,y,z);
             if(minecraft.level.hasChunkAt(p)&&minecraft.level.getBlockState(p).is(ModBlocks.SECURITY_CAMERA.get()))
                 cameras.add(p.immutable());
