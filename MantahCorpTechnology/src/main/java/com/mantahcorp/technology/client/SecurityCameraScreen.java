@@ -39,8 +39,9 @@ public final class SecurityCameraScreen extends ResponsiveSecurityScreen {
 
     @Override
     protected void init() {
-        left = (width - 460) / 2;
-        top = (height - 270) / 2;
+        setupResponsiveLayout(460, 270);
+        left = 0;
+        top = 0;
         scanForDinosaurs();
         addRenderableWidget(Button.builder(Component.literal("SCAN NOW"), button -> scanForDinosaurs())
                 .bounds(left + 12, top + 230, 110, 22).build());

@@ -22,8 +22,9 @@ public final class ControlStationScreen extends ResponsiveSecurityScreen {
 
     @Override
     protected void init() {
-        this.left = (this.width - 430) / 2;
-        this.top = (this.height - 300) / 2;
+        setupResponsiveLayout(430, 300);
+        this.left = 0;
+        this.top = 0;
         addRenderableWidget(Button.builder(Component.literal("CLOSE"), b -> onClose())
                 .bounds(left + 346, top + 264, 72, 22).build());
 

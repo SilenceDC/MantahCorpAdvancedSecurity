@@ -25,8 +25,9 @@ public final class CommandTabletScreen extends ResponsiveSecurityScreen {
     public CommandTabletScreen() { super(Component.literal("Mantah Corp Command Tablet")); }
 
     @Override protected void init() {
-        left = Math.max(8, (width - PANEL_W) / 2);
-        top = Math.max(8, (height - PANEL_H) / 2);
+        setupResponsiveLayout(PANEL_W, PANEL_H);
+        left = 0;
+        top = 0;
         refreshBrads();
         if (selectedId != -1 && selectedBrad() == null) selectedId = -1;
         if (selectedId == -1 && !brads.isEmpty()) selectedId = brads.get(0).getId();
