@@ -14,7 +14,7 @@ public final class SecurityControlBlock extends Block {
     public SecurityControlBlock(Properties properties) { super(properties); }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
         BlockPos monitor = findLinkedMonitor(level, pos);
         if (monitor == null) {
