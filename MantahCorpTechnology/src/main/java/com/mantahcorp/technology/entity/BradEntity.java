@@ -60,7 +60,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private int lastOwnerNoticeTick;
     private UUID lastPatrolScanTarget;
     private Vec3 lastNavigationTarget;
-    private int lastNavigationRefreshTick;
+    private int lastNavigationRefreshTick = -100;
 
     public enum Order { FOLLOW, PATROL, RETURN_TO_DOCK, HOLD, SLEEP_TARGET }
 
@@ -296,12 +296,12 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (owner == null || !owner.isAlive()) return;
         double distance = this.distanceToSqr(owner);
         if (distance > 7.0D) {
-            // Rebuilding an A* path every eight ticks is needlessly expensive in an
-            // integrated client. Refresh only when the owner has moved materially or
-            // the current path has ended/staled.
+            // A failed path is also "done". Never restart A* every tick when a
+            // wall, fence or narrow passage prevents a route to the owner.
             boolean targetMoved = this.lastNavigationTarget == null
                     || owner.position().distanceToSqr(this.lastNavigationTarget) > 6.25D;
-            if (this.getNavigation().isDone() || targetMoved || this.tickCount - this.lastNavigationRefreshTick >= 40) {
+            boolean retryDue = this.tickCount - this.lastNavigationRefreshTick >= 20;
+            if (retryDue && (this.getNavigation().isDone() || targetMoved)) {
                 this.getNavigation().moveTo(owner, 1.18D);
                 this.lastNavigationTarget = owner.position();
                 this.lastNavigationRefreshTick = this.tickCount;
@@ -328,16 +328,23 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                 center = Vec3.atCenterOf(waypoint);
                 distance = this.position().distanceToSqr(center);
             }
-            if ((this.getNavigation().isDone() || this.tickCount % 40 == 0) && distance >= 2.8D) {
+            if ((this.getNavigation().isDone() || this.tickCount % 40 == 0)
+                    && distance >= 2.8D
+                    && this.tickCount - this.lastNavigationRefreshTick >= 40) {
                 this.getNavigation().moveTo(center.x, center.y, center.z, 0.88D);
+                this.lastNavigationTarget = center;
+                this.lastNavigationRefreshTick = this.tickCount;
             }
         } else {
             if (this.patrolAnchor == null) this.patrolAnchor = this.blockPosition();
-            if (this.getNavigation().isDone() && this.tickCount % 20 == 0) {
+            if (this.getNavigation().isDone() && this.tickCount % 20 == 0
+                    && this.tickCount - this.lastNavigationRefreshTick >= 40) {
                 int dx = this.getRandom().nextInt(-8, 9);
                 int dz = this.getRandom().nextInt(-8, 9);
                 BlockPos candidate = this.patrolAnchor.offset(dx, 0, dz);
                 this.getNavigation().moveTo(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D, 0.82D);
+                this.lastNavigationTarget = new Vec3(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D);
+                this.lastNavigationRefreshTick = this.tickCount;
             }
         }
         if (this.tickCount % 100 == 0) this.scanNearbyWhilePatrolling();
@@ -375,7 +382,12 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         }
         Vec3 dockCenter = Vec3.atCenterOf(this.dockPosition.above());
         if (this.position().distanceToSqr(dockCenter) > 3.2D) {
-            if (this.tickCount % 8 == 0) this.getNavigation().moveTo(dockCenter.x, dockCenter.y, dockCenter.z, 1.0D);
+            if ((this.tickCount % 8 == 0 || this.getNavigation().isDone())
+                    && this.tickCount - this.lastNavigationRefreshTick >= 20) {
+                this.getNavigation().moveTo(dockCenter.x, dockCenter.y, dockCenter.z, 1.0D);
+                this.lastNavigationTarget = dockCenter;
+                this.lastNavigationRefreshTick = this.tickCount;
+            }
         } else {
             this.getNavigation().stop();
             this.batteryTicks = Math.min(24_000, this.batteryTicks + 12);
@@ -406,7 +418,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (distance > 100.0D || !this.hasLineOfSight(target)) {
             boolean targetMoved = this.lastNavigationTarget == null
                     || target.position().distanceToSqr(this.lastNavigationTarget) > 4.0D;
-            if (this.getNavigation().isDone() || targetMoved || this.tickCount - this.lastNavigationRefreshTick >= 30) {
+            boolean retryDue = this.tickCount - this.lastNavigationRefreshTick >= 20;
+            if (retryDue && (this.getNavigation().isDone() || targetMoved)) {
                 this.getNavigation().moveTo(target, 1.12D);
                 this.lastNavigationTarget = target.position();
                 this.lastNavigationRefreshTick = this.tickCount;

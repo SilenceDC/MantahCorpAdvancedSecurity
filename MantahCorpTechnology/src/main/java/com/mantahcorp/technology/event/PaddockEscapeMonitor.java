@@ -31,16 +31,22 @@ public final class PaddockEscapeMonitor {
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)
-                || level.getGameTime() % SCAN_INTERVAL_TICKS != 0) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
 
         PaddockSavedData data = PaddockSavedData.get(level);
         long now = level.getGameTime();
-        pruneOldEntries(ACTIVE_ALERTS, now);
-        pruneOldEntries(LAST_OUTSIDE_SCAN, now);
-        OUTSIDE_CONFIRMATIONS.keySet().removeIf(key -> !LAST_OUTSIDE_SCAN.containsKey(key));
+        long scanCycle = Math.floorDiv(now, SCAN_INTERVAL_TICKS);
+        if (now % SCAN_INTERVAL_TICKS == 0) {
+            pruneOldEntries(ACTIVE_ALERTS, now);
+            pruneOldEntries(LAST_OUTSIDE_SCAN, scanCycle);
+            OUTSIDE_CONFIRMATIONS.keySet().removeIf(key -> !LAST_OUTSIDE_SCAN.containsKey(key));
+        }
 
         for (BlockPos cameraPos : data.getCameras()) {
+            // Hash each camera into a different five-second slot so large camera
+            // networks do not all issue their entity queries on the same tick.
+            if (Math.floorMod(now, SCAN_INTERVAL_TICKS)
+                    != Math.floorMod(cameraPos.asLong(), (long) SCAN_INTERVAL_TICKS)) continue;
             if (!level.hasChunkAt(cameraPos)) continue;
             if (!level.getBlockState(cameraPos).is(ModBlocks.SECURITY_CAMERA.get())) {
                 data.unregisterCamera(cameraPos);
@@ -63,9 +69,9 @@ public final class PaddockEscapeMonitor {
                 }
 
                 // Count at most once per five-second scan, even if several cameras see the same dinosaur.
-                if (LAST_OUTSIDE_SCAN.getOrDefault(alertKey, Long.MIN_VALUE) != now) {
+                if (LAST_OUTSIDE_SCAN.getOrDefault(alertKey, Long.MIN_VALUE) != scanCycle) {
                     OUTSIDE_CONFIRMATIONS.merge(alertKey, 1, Integer::sum);
-                    LAST_OUTSIDE_SCAN.put(alertKey, now);
+                    LAST_OUTSIDE_SCAN.put(alertKey, scanCycle);
                 }
 
                 if (OUTSIDE_CONFIRMATIONS.getOrDefault(alertKey, 0) >= 2

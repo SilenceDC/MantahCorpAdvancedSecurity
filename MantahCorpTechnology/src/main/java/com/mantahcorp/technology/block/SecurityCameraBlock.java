@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class SecurityCameraBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final VoxelShape SHAPE = Block.box(1.0D, 3.0D, 2.0D, 15.0D, 14.0D, 16.0D);
+    private static final VoxelShape SHAPE = Block.box(2.0D, 4.0D, 1.0D, 14.0D, 15.0D, 16.0D);
 
     public SecurityCameraBlock(Properties properties) {
         super(properties);
