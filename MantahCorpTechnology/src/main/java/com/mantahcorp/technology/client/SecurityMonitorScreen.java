@@ -53,8 +53,13 @@ public final class SecurityMonitorScreen extends ResponsiveSecurityScreen {
                 }
             }
         }
-        minX=Math.min(minX,monitorPos.getX()-7);maxX=Math.max(maxX,monitorPos.getX()+7);
-        minZ=Math.min(minZ,monitorPos.getZ()-7);maxZ=Math.max(maxZ,monitorPos.getZ()+7);
+        if (monitors.isEmpty()) return;
+        // Anchor the camera search to the network's minimum X/Z corner so the
+        // search remains exactly 8x8 blocks instead of expanding to 15x15.
+        minX = monitors.stream().mapToInt(BlockPos::getX).min().orElse(monitorPos.getX());
+        minZ = monitors.stream().mapToInt(BlockPos::getZ).min().orElse(monitorPos.getZ());
+        maxX = minX + 7;
+        maxZ = minZ + 7;
         for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)for(int y=monitorPos.getY()-8;y<=monitorPos.getY()+8;y++){
             BlockPos p=new BlockPos(x,y,z);
             if(minecraft.level.hasChunkAt(p)&&minecraft.level.getBlockState(p).is(ModBlocks.SECURITY_CAMERA.get()))

@@ -19,7 +19,7 @@ public final class ModBlocks {
 
     public static final Supplier<Block> SECURITY_CONTROL_STATION = BLOCKS.register("security_control_station",
             () -> new SecurityControlBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL).lightLevel(state -> 5)));
+                    .mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL).lightLevel(state -> 5).noOcclusion()));
 
     public static final Supplier<Block> SECURITY_CAMERA = BLOCKS.register("security_camera",
             () -> new SecurityCameraBlock(BlockBehaviour.Properties.of()

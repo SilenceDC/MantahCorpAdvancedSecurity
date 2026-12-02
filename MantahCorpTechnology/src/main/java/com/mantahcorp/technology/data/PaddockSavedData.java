@@ -20,6 +20,8 @@ import java.util.UUID;
 /** World-persistent paddock polygons and registered security-camera positions. */
 public final class PaddockSavedData extends SavedData {
     private static final String DATA_ID = "mantahcorp_paddock_security";
+    private static final int MAX_SECURITY_NETWORK_BLOCKS = 64;
+    private static final int MAX_SECURITY_NETWORK_SPAN = 7;
     private static final Factory<PaddockSavedData> FACTORY =
             new Factory<>(PaddockSavedData::new, PaddockSavedData::load, null);
 
@@ -109,27 +111,70 @@ public final class PaddockSavedData extends SavedData {
     public boolean connectSecurityNode(UUID player, BlockPos target) {
         BlockPos anchor = pendingConnectorAnchors.get(player);
         if (anchor == null || anchor.equals(target)
-                || Math.abs(anchor.getX() - target.getX()) > 7
-                || Math.abs(anchor.getZ() - target.getZ()) > 7
                 || Math.abs(anchor.getY() - target.getY()) > 8) return false;
+
+        Set<BlockPos> combined = new LinkedHashSet<>(getConnectedSecurityNodes(anchor));
+        combined.addAll(getConnectedSecurityNodes(target));
+        combined.add(anchor.immutable());
+        combined.add(target.immutable());
+        if (!isWithinSecurityNetworkBounds(combined)) return false;
+
         networkLinks.computeIfAbsent(anchor.immutable(), ignored -> new LinkedHashSet<>()).add(target.immutable());
         networkLinks.computeIfAbsent(target.immutable(), ignored -> new LinkedHashSet<>()).add(anchor.immutable());
         pendingConnectorAnchors.remove(player);
         setDirty();
         return true;
     }
+
     public Set<BlockPos> getConnectedSecurityNodes(BlockPos start) {
         Set<BlockPos> visited = new LinkedHashSet<>();
         List<BlockPos> queue = new ArrayList<>();
         queue.add(start.immutable());
-        for (int i = 0; i < queue.size() && i < 128; i++) {
+        for (int i = 0; i < queue.size() && i < MAX_SECURITY_NETWORK_BLOCKS; i++) {
             BlockPos current = queue.get(i);
             if (!visited.add(current)) continue;
-            for (BlockPos next : networkLinks.getOrDefault(current, Set.of()))
-                if (!visited.contains(next) && queue.size() < 128) queue.add(next);
+            for (BlockPos next : networkLinks.getOrDefault(current, Set.of())) {
+                if (!visited.contains(next) && queue.size() < MAX_SECURITY_NETWORK_BLOCKS) {
+                    queue.add(next);
+                }
+            }
         }
         return Set.copyOf(visited);
     }
+
+    /** Automatically daisy-chain adjacent monitors inside one horizontal 8x8 footprint. */
+    public void connectAdjacentMonitors(ServerLevel level, BlockPos pos) {
+        for (int[] direction : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            BlockPos neighbor = pos.offset(direction[0], 0, direction[1]);
+            if (!level.hasChunkAt(neighbor)
+                    || !level.getBlockState(neighbor).is(com.mantahcorp.technology.block.ModBlocks.SECURITY_MONITOR.get())) {
+                continue;
+            }
+
+            Set<BlockPos> component = new LinkedHashSet<>(getConnectedSecurityNodes(neighbor));
+            component.add(pos.immutable());
+            if (!isWithinSecurityNetworkBounds(component)) continue;
+
+            networkLinks.computeIfAbsent(pos.immutable(), ignored -> new LinkedHashSet<>()).add(neighbor.immutable());
+            networkLinks.computeIfAbsent(neighbor.immutable(), ignored -> new LinkedHashSet<>()).add(pos.immutable());
+            setDirty();
+        }
+    }
+
+    private static boolean isWithinSecurityNetworkBounds(Set<BlockPos> nodes) {
+        if (nodes.isEmpty() || nodes.size() > MAX_SECURITY_NETWORK_BLOCKS) return false;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (BlockPos node : nodes) {
+            minX = Math.min(minX, node.getX());
+            maxX = Math.max(maxX, node.getX());
+            minZ = Math.min(minZ, node.getZ());
+            maxZ = Math.max(maxZ, node.getZ());
+        }
+        return maxX - minX <= MAX_SECURITY_NETWORK_SPAN
+                && maxZ - minZ <= MAX_SECURITY_NETWORK_SPAN;
+    }
+
     public List<BlockPos> getLinkedMonitors(BlockPos device, ServerLevel level) {
         List<BlockPos> result = new ArrayList<>();
         for (BlockPos candidate : getConnectedSecurityNodes(device)) {

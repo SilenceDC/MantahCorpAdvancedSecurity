@@ -33,6 +33,15 @@ public abstract class ResponsiveSecurityScreen extends Screen {
         graphics.pose().scale(uiScale, uiScale, 1.0F);
     }
 
+    /**
+     * These control panels draw their own crisp backdrop. Do not invoke Screen's
+     * default background renderer here: it applies Minecraft's menu blur effect.
+     */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Intentionally empty. The panel background is drawn in beginResponsiveRender().
+    }
+
     protected final void finishResponsiveRender(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, (int) Math.round(toUiX(mouseX)), (int) Math.round(toUiY(mouseY)), partialTick);
         graphics.pose().popPose();
