@@ -38,7 +38,7 @@ public final class SecurityControlBlock extends Block {
                 for (int dz = -8; dz <= 8; dz++) {
                     BlockPos candidate = control.offset(dx, dy, dz);
                     double distance = control.distSqr(candidate);
-                    if (distance <= 64.0D && distance < bestDistance
+                    if (distance <= 64.0D && distance < bestDistance && level.hasChunkAt(candidate)
                             && level.getBlockState(candidate).is(ModBlocks.SECURITY_MONITOR.get())) {
                         best = candidate.immutable();
                         bestDistance = distance;
