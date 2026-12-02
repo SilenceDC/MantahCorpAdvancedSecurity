@@ -63,15 +63,17 @@ public final class PaddockSavedData extends SavedData {
     }
 
     public Paddock findPaddockForCamera(BlockPos cameraPos) {
+        List<Paddock> active = getActivePaddocks();
+        for (Paddock paddock : active) {
+            if (paddock.contains(cameraPos)) return paddock;
+        }
         Paddock best = null;
         double bestDistance = 24.0D * 24.0D;
-        for (Paddock paddock : getActivePaddocks()) {
+        for (Paddock paddock : active) {
             double distance = paddock.distanceToBoundarySqr(cameraPos);
-            if (paddock.contains(cameraPos) || distance <= bestDistance) {
-                if (best == null || paddock.contains(cameraPos) || distance < bestDistance) {
-                    best = paddock;
-                    bestDistance = distance;
-                }
+            if (distance <= bestDistance) {
+                best = paddock;
+                bestDistance = distance;
             }
         }
         return best;
