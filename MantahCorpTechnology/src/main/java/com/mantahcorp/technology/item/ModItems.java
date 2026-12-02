@@ -23,24 +23,12 @@ public final class ModItems {
             () -> new CommandTabletItem(new Item.Properties().stacksTo(1)));
     public static final Supplier<Item> CONTAINMENT_CONTROLLER = ITEMS.register("containment_controller",
             () -> new ContainmentControllerItem(new Item.Properties().stacksTo(1)));
-    public static final Supplier<Item> SECURITY_MONITOR_ITEM = ITEMS.register("security_monitor",
-            () -> new BlockItem(ModBlocks.SECURITY_MONITOR.get(), new Item.Properties()));
-    public static final Supplier<Item> SECURITY_CONTROL_STATION_ITEM = ITEMS.register("security_control_station",
-            () -> new BlockItem(ModBlocks.SECURITY_CONTROL_STATION.get(), new Item.Properties()));
-    public static final Supplier<Item> SECURITY_KEYBOARD_ITEM = ITEMS.register("security_keyboard",
-            () -> new BlockItem(ModBlocks.SECURITY_KEYBOARD.get(), new Item.Properties()));
     public static final Supplier<Item> TRACKING_TAG = ITEMS.register("dinosaur_tracking_tag",
             () -> new TrackingTagItem(new Item.Properties().stacksTo(16)));
-    public static final Supplier<Item> SECURITY_CAMERA_ITEM = ITEMS.register("security_camera",
-            () -> new BlockItem(ModBlocks.SECURITY_CAMERA.get(), new Item.Properties()));
     public static final Supplier<Item> EMERGENCY_CONTROL_ITEM = ITEMS.register("emergency_control_panel",
             () -> new BlockItem(ModBlocks.EMERGENCY_CONTROL.get(), new Item.Properties()));
     public static final Supplier<Item> BRAD_DOCK_ITEM = ITEMS.register("brad_charging_dock",
             () -> new BlockItem(ModBlocks.BRAD_DOCK.get(), new Item.Properties()));
-    public static final Supplier<Item> SECURITY_CONNECTOR = ITEMS.register("security_connector",
-            () -> new SecurityConnectorItem(new Item.Properties().stacksTo(1)));
-    public static final Supplier<Item> PADDOCK_PERIMETER_TOOL = ITEMS.register("paddock_perimeter_tool",
-            () -> new PaddockPerimeterToolItem(new Item.Properties().stacksTo(1)));
 
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
@@ -49,16 +37,10 @@ public final class ModItems {
                     .displayItems((parameters, output) -> {
                         output.accept(BRAD_BEACON.get());
                         output.accept(TRACKING_TAG.get());
-                        output.accept(SECURITY_CAMERA_ITEM.get());
                         output.accept(EMERGENCY_CONTROL_ITEM.get());
                         output.accept(COMMAND_TABLET.get());
                         output.accept(CONTAINMENT_CONTROLLER.get());
                         output.accept(BRAD_DOCK_ITEM.get());
-                        output.accept(SECURITY_MONITOR_ITEM.get());
-                        output.accept(SECURITY_CONTROL_STATION_ITEM.get());
-                        output.accept(SECURITY_KEYBOARD_ITEM.get());
-                        output.accept(SECURITY_CONNECTOR.get());
-                        output.accept(PADDOCK_PERIMETER_TOOL.get());
                     })
                     .build());
 

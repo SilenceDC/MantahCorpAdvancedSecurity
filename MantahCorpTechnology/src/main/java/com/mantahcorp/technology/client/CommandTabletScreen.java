@@ -108,8 +108,6 @@ public final class CommandTabletScreen extends ResponsiveSecurityScreen {
             addButton("Drone safety: release selected target with controller", left + 12, top + 282, 306, 20,
                     () -> minecraft.player.displayClientMessage(Component.literal("Use the Containment Controller on the captured dinosaur to release its four-drone squad."), false));
             addButton("Reload units", left + 326, top + 282, 92, 20, () -> { refreshBrads(); refreshDroneCount(); rebuild(); });
-            addButton("Security help", left + 426, top + 282, 100, 20,
-                    () -> minecraft.player.displayClientMessage(Component.literal("Use the Security Connector: click a monitor first, then the camera or station."), false));
         }
     }
     private void addButton(String label, int x, int y, int w, int h, Runnable action) {
@@ -179,7 +177,7 @@ public final class CommandTabletScreen extends ResponsiveSecurityScreen {
         g.fill(left, top, left + PANEL_W, top + 32, 0xFF203746);
         g.fill(left + 8, top + 36, left + 162, top + 238, 0xFF111F29);
         g.fill(left + 168, top + 36, left + 532, top + 238, 0xFF111F29);
-        g.drawString(font, "MANTAH CORP  //  AUTONOMOUS SECURITY CONTROL", left + 12, top + 12, 0xFFE7F4FA, false);
+        g.drawString(font, "MANTAH CORP  //  FIELD OPERATIONS COMMAND TABLET", left + 12, top + 12, 0xFFE7F4FA, false);
         if (droneMode) {
             g.drawString(font, "CONTAINMENT DRONE OPS", left + 12, top + 38, 0xFF8FD3E8, false);
             g.drawString(font, "ACTIVE UNITS", left + 12, top + 72, 0xFFB8C6CE, false);

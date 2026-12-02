@@ -1,9 +1,7 @@
 package com.mantahcorp.technology.block;
 
 import net.minecraft.core.BlockPos;
-import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -11,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,18 +36,10 @@ public final class EmergencyControlBlock extends Block {
         return true;
     }
 
-    /** Powers connected redstone security gates while park lockdown is active. */
+    /** Powers adjacent redstone security gates while park lockdown is active. */
     @Override
     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         return state.getValue(LIT) ? 15 : 0;
-    }
-
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!level.isClientSide() && !newState.is(this)
-                && level instanceof ServerLevel serverLevel)
-            PaddockSavedData.get(serverLevel).unregisterSecurityNode(pos);
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -57,12 +48,6 @@ public final class EmergencyControlBlock extends Block {
         if (level instanceof ServerLevel serverLevel) {
             boolean enabled = !state.getValue(LIT);
             serverLevel.setBlock(pos, state.setValue(LIT, enabled), 3);
-            for (BlockPos linked : PaddockSavedData.get(serverLevel).getConnectedSecurityNodes(pos)) {
-                if (linked.equals(pos) || !serverLevel.hasChunkAt(linked)) continue;
-                BlockState linkedState = serverLevel.getBlockState(linked);
-                if (linkedState.getBlock() instanceof EmergencyControlBlock)
-                    serverLevel.setBlock(linked, linkedState.setValue(LIT, enabled), 3);
-            }
             String message = enabled
                     ? "[MANTAH CORP // EMERGENCY] PARK LOCKDOWN ACTIVATED. Security personnel respond immediately."
                     : "[MANTAH CORP // EMERGENCY] LOCKDOWN RELEASED. Resume normal park operations.";

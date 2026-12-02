@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="Mantah Corp Technology"
 description='''
-Advanced island security technology: quadrupedal BRAD security units, four-drone dinosaur containment and transport, tranquilizer commands, camera-based escape detection, and charging-dock behaviour.
+Advanced island field technology: BRAD security units, four-drone dinosaur containment and transport, tranquilizer commands, dinosaur tracking, and charging-dock behaviour.
 Built for Minecraft 1.21.1 / NeoForge 21.1 and Jurassic Reborn 1.4.2.
 '''
 
