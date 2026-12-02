@@ -182,7 +182,7 @@ public final class CommandTabletScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(0, 0, this.width, this.height, 0x66000000);
         graphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xEE101820);
         graphics.fill(left, top, left + PANEL_W, top + 30, 0xFF203746);
         graphics.drawString(this.font, "MANTAH CORP  //  AUTONOMOUS SECURITY CONTROL", left + 12, top + 11, 0xFFE7F4FA, false);
