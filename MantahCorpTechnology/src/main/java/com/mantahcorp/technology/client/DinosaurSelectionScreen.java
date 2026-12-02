@@ -65,7 +65,7 @@ public final class DinosaurSelectionScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(0, 0, this.width, this.height, 0x66000000);
         graphics.fill(left, top, left + 390, top + 270, 0xEE101820);
         graphics.fill(left, top, left + 390, top + 30, 0xFF203746);
         graphics.drawString(this.font, "MANTAH CORP  //  CONTAINMENT TARGET SELECTION",
