@@ -543,6 +543,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                     4, 0.06, 0.06, 0.06, 0.01);
         }
         if (this.sleepOrderTicks >= 24) {
+            this.triggerAnim("action", "tranquilize");
             renderTranquilizerShot(serverLevel, target);
             boolean applied = JurassicRebornBridge.tranquilize(target, 2_400);
             if (applied) {
