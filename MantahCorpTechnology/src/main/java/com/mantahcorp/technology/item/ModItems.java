@@ -2,7 +2,6 @@ package com.mantahcorp.technology.item;
 
 import com.mantahcorp.technology.MantahCorpTechnology;
 import com.mantahcorp.technology.block.ModBlocks;
-import com.mantahcorp.technology.item.TrackingTagItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
