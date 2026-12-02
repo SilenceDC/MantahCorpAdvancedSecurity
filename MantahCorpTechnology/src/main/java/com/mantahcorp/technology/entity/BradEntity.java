@@ -36,6 +36,7 @@ import java.util.List;
 public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.brad.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.brad.walk");
+    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.brad.run");
     private static final RawAnimation SCAN = RawAnimation.begin().thenPlay("animation.brad.scan");
     private static final RawAnimation TRANQ = RawAnimation.begin().thenPlay("animation.brad.tranquilize");
     private static final EntityDataAccessor<String> SYNC_ROUTE = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
@@ -520,8 +521,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "locomotion", 4, state ->
-                state.setAndContinue(state.isMoving() ? WALK : IDLE)));
+        controllers.add(new AnimationController<>(this, "locomotion", 4, state -> {
+            if (!state.isMoving()) return state.setAndContinue(IDLE);
+            return state.setAndContinue(this.getDeltaMovement().horizontalDistanceSqr() > 0.0025D ? RUN : WALK);
+        }));
         controllers.add(new AnimationController<>(this, "action", 0, state -> PlayState.STOP)
                 .triggerableAnim("scan", SCAN)
                 .triggerableAnim("tranquilize", TRANQ));
