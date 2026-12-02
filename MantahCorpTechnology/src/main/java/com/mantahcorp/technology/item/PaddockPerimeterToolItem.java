@@ -2,6 +2,7 @@ package com.mantahcorp.technology.item;
 
 import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -23,7 +24,8 @@ public final class PaddockPerimeterToolItem extends Item {
     }
 
     private static String paddockName(ItemStack stack) {
-        return stack.hasCustomHoverName() ? stack.getHoverName().getString() : "Paddock";
+        Component customName = stack.get(DataComponents.CUSTOM_NAME);
+        return customName != null ? customName.getString() : "Paddock";
     }
 
     @Override
