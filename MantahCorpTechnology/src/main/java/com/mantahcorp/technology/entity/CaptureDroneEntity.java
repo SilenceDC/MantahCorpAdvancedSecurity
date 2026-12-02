@@ -193,7 +193,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
 
         // Repair dinosaurs suspended by an older build's freeze-in-midair behaviour.
         if (this.cornerIndex == 0 && this.captured && !this.originalTargetNoGravity
-                && !this.hasDestination && !hasGroundSupport(target, serverLevel)) {
+                && !hasGroundSupport(target, serverLevel)) {
             for (CaptureDroneEntity drone : getSquad(serverLevel, target)) {
                 drone.captured = false;
                 drone.hasDestination = false;
