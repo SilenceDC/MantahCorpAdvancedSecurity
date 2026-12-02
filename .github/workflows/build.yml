@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - security-stations-and-performance
+      - lightweight-park-security-systems
     paths:
       - "MantahCorpTechnology/**"
       - ".github/workflows/build.yml"
