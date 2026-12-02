@@ -82,7 +82,7 @@ public final class SecurityCameraScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(0, 0, this.width, this.height, 0x66000000);
 
         graphics.fill(left, top, left + 460, top + 270, 0xEE101820);
         graphics.fill(left, top, left + 460, top + 32, 0xFF203746);
