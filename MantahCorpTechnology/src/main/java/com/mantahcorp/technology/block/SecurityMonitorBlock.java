@@ -1,9 +1,9 @@
 package com.mantahcorp.technology.block;
 
-import com.mantahcorp.technology.client.SecurityMonitorScreen;
 import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -26,9 +26,10 @@ public final class SecurityMonitorBlock extends Block {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
-                                                Player player, BlockHitResult hit) {
-        if (level.isClientSide()) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(new SecurityMonitorScreen(pos));
+                                            Player player, BlockHitResult hit) {
+        if (!level.isClientSide()) {
+            player.sendSystemMessage(Component.literal(
+                    "MANTAH CORP DISPLAY: Use the separate Security Keyboard to operate this monitor."));
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

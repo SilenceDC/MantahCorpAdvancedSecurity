@@ -21,6 +21,10 @@ public final class ModBlocks {
             () -> new SecurityControlBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL).lightLevel(state -> 5).noOcclusion()));
 
+    public static final Supplier<Block> SECURITY_KEYBOARD = BLOCKS.register("security_keyboard",
+            () -> new SecurityKeyboardBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+
     public static final Supplier<Block> SECURITY_CAMERA = BLOCKS.register("security_camera",
             () -> new SecurityCameraBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY).strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));

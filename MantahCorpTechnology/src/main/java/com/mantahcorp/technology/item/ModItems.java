@@ -27,6 +27,8 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.SECURITY_MONITOR.get(), new Item.Properties()));
     public static final Supplier<Item> SECURITY_CONTROL_STATION_ITEM = ITEMS.register("security_control_station",
             () -> new BlockItem(ModBlocks.SECURITY_CONTROL_STATION.get(), new Item.Properties()));
+    public static final Supplier<Item> SECURITY_KEYBOARD_ITEM = ITEMS.register("security_keyboard",
+            () -> new BlockItem(ModBlocks.SECURITY_KEYBOARD.get(), new Item.Properties()));
     public static final Supplier<Item> TRACKING_TAG = ITEMS.register("dinosaur_tracking_tag",
             () -> new TrackingTagItem(new Item.Properties().stacksTo(16)));
     public static final Supplier<Item> SECURITY_CAMERA_ITEM = ITEMS.register("security_camera",
@@ -54,6 +56,7 @@ public final class ModItems {
                         output.accept(BRAD_DOCK_ITEM.get());
                         output.accept(SECURITY_MONITOR_ITEM.get());
                         output.accept(SECURITY_CONTROL_STATION_ITEM.get());
+                        output.accept(SECURITY_KEYBOARD_ITEM.get());
                         output.accept(SECURITY_CONNECTOR.get());
                         output.accept(PADDOCK_PERIMETER_TOOL.get());
                     })

@@ -10,7 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Links monitors, cameras, drone stations and emergency panels into a saved security network. */
+/** Links monitors, cameras, keyboards, drone stations and emergency panels into a saved security network. */
 public final class SecurityConnectorItem extends Item {
     public SecurityConnectorItem(Properties properties) { super(properties); }
     @Override public InteractionResult useOn(UseOnContext context) {
@@ -21,9 +21,11 @@ public final class SecurityConnectorItem extends Item {
         BlockState state = level.getBlockState(clicked);
         boolean monitor = state.is(ModBlocks.SECURITY_MONITOR.get());
         boolean node = monitor || state.is(ModBlocks.SECURITY_CAMERA.get())
-                || state.is(ModBlocks.SECURITY_CONTROL_STATION.get()) || state.is(ModBlocks.EMERGENCY_CONTROL.get());
+                || state.is(ModBlocks.SECURITY_CONTROL_STATION.get())
+                || state.is(ModBlocks.SECURITY_KEYBOARD.get())
+                || state.is(ModBlocks.EMERGENCY_CONTROL.get());
         if (!node) {
-            player.sendSystemMessage(Component.literal("MANTAH CORP CONNECTOR: Target a monitor, camera, drone station or park lockdown panel."));
+            player.sendSystemMessage(Component.literal("MANTAH CORP CONNECTOR: Target a monitor, camera, keyboard, drone station or park lockdown panel."));
             return InteractionResult.CONSUME;
         }
         PaddockSavedData data = PaddockSavedData.get(level);
@@ -39,7 +41,7 @@ public final class SecurityConnectorItem extends Item {
                 return InteractionResult.CONSUME;
             }
             data.beginConnectorLink(player.getUUID(), clicked);
-            player.sendSystemMessage(Component.literal("MANTAH CORP CONNECTOR: Monitor selected. Now click the camera, another monitor, control station or lockdown panel within the 8 x 8 network boundary."));
+            player.sendSystemMessage(Component.literal("MANTAH CORP CONNECTOR: Monitor selected. Now click the keyboard, camera, another monitor, control station or lockdown panel within the 8 x 8 network boundary."));
             return InteractionResult.CONSUME;
         }
         if (data.connectSecurityNode(player.getUUID(), clicked))
