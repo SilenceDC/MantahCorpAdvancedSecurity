@@ -100,7 +100,9 @@ public final class CommandTabletScreen extends Screen {
         addButton("Hold", left + 82, actionsY, 60, () -> run("hold " + selectedId));
         addButton("Return dock", left + 146, actionsY, 86, () -> run("returndock " + selectedId));
         addButton("Recall BRAD", left + 236, actionsY, 90, () -> run("recall " + selectedId));
-        addButton("Deploy drones", left + 330, actionsY, 88, () -> run("deploydrones"));
+        addButton("Choose dinosaur", left + 330, actionsY, 88, () -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new DinosaurSelectionScreen(this));
+        });
         addButton("Recall drones", left + 422, actionsY, 78, () -> run("recalldrones"));
     }
 
@@ -187,7 +189,7 @@ public final class CommandTabletScreen extends Screen {
                 ? this.minecraft.player.level().getEntitiesOfClass(com.mantahcorp.technology.entity.CaptureDroneEntity.class,
                     this.minecraft.player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D),
                     d -> this.minecraft.player.getUUID().equals(d.getOwnerUuid())).size() : 0;
-        graphics.drawString(this.font, "Containment drones in range: " + droneCount + "  |  Aim at a dinosaur to deploy 4.",
+        graphics.drawString(this.font, "Containment drones in range: " + droneCount + "  |  Choose Dinosaur to deploy a squad.",
                 left + 12, top + 232, 0xFFB8C6CE, false);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
