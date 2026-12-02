@@ -185,22 +185,6 @@ public final class PaddockSavedData extends SavedData {
         return result;
     }
     /** Automatically daisy-chain adjacent monitors, capped to an 8x8 footprint. */
-    public void connectAdjacentMonitors(ServerLevel level, BlockPos pos) {
-        for (int dx=-1; dx<=1; dx++) for (int dy=-1; dy<=1; dy++) for (int dz=-1; dz<=1; dz++) {
-            if (dx==0 && dy==0 && dz==0) continue;
-            if (Math.abs(dx)+Math.abs(dz)!=1) continue;
-            BlockPos neighbor=pos.offset(dx,dy,dz);
-            if (!level.hasChunkAt(neighbor) || !level.getBlockState(neighbor).is(com.mantahcorp.technology.block.ModBlocks.SECURITY_MONITOR.get())) continue;
-            Set<BlockPos> component=getConnectedSecurityNodes(neighbor);
-            int minX=pos.getX(),maxX=pos.getX(),minZ=pos.getZ(),maxZ=pos.getZ();
-            for(BlockPos member:component){minX=Math.min(minX,member.getX());maxX=Math.max(maxX,member.getX());minZ=Math.min(minZ,member.getZ());maxZ=Math.max(maxZ,member.getZ());}
-            if(maxX-minX>7||maxZ-minZ>7)continue;
-            networkLinks.computeIfAbsent(pos.immutable(),ignored->new LinkedHashSet<>()).add(neighbor.immutable());
-            networkLinks.computeIfAbsent(neighbor.immutable(),ignored->new LinkedHashSet<>()).add(pos.immutable());
-            setDirty();
-        }
-    }
-
     public void unregisterSecurityNode(BlockPos pos) {
         boolean changed = networkLinks.remove(pos) != null;
         for (Set<BlockPos> links : networkLinks.values()) changed |= links.remove(pos);
