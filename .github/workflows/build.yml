@@ -6,6 +6,7 @@ on:
       - main
       - security-stations-and-performance
       - lightweight-park-security-systems
+      - paddock-escape-alerts-final
     paths:
       - "MantahCorpTechnology/**"
       - ".github/workflows/build.yml"
