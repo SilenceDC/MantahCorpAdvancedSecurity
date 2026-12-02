@@ -73,20 +73,29 @@ public final class ContainmentControllerItem extends Item {
         if (player == null) return InteractionResult.PASS;
 
         CaptureDroneEntity nearest = serverLevel.getEntitiesOfClass(CaptureDroneEntity.class,
-                        player.getBoundingBox().inflate(128.0D), drone -> player.getUUID().equals(drone.getOwnerUuid()))
+                        player.getBoundingBox().inflate(512.0D, 256.0D, 512.0D), drone -> player.getUUID().equals(drone.getOwnerUuid()))
                 .stream().min(Comparator.comparingDouble(drone -> drone.distanceToSqr(player))).orElse(null);
         if (nearest == null || nearest.getGroupUuid() == null || nearest.getTargetUuid() == null) {
             player.sendSystemMessage(Component.literal("MANTAH CORP: No active containment squad under this operator's command."));
             return InteractionResult.CONSUME;
         }
 
-        BlockPos destination = context.getClickedPos().above();
+        Entity targetEntity = serverLevel.getEntity(nearest.getTargetUuid());
+        AABB squadArea = targetEntity instanceof LivingEntity target
+                ? target.getBoundingBox().inflate(20.0D, 14.0D, 20.0D)
+                : nearest.getBoundingBox().inflate(20.0D, 14.0D, 20.0D);
         List<CaptureDroneEntity> squad = serverLevel.getEntitiesOfClass(CaptureDroneEntity.class,
-                new AABB(context.getClickedPos()).inflate(128.0D, 64.0D, 128.0D),
-                drone -> nearest.getGroupUuid().equals(drone.getGroupUuid()));
+                squadArea, drone -> player.getUUID().equals(drone.getOwnerUuid())
+                        && nearest.getGroupUuid().equals(drone.getGroupUuid()));
+        if (squad.isEmpty()) {
+            player.sendSystemMessage(Component.literal("MANTAH CORP: Containment squad signal unavailable. Move closer to the active target."));
+            return InteractionResult.CONSUME;
+        }
+
+        BlockPos destination = context.getClickedPos().above();
         for (CaptureDroneEntity drone : squad) drone.setDestination(destination);
-        player.sendSystemMessage(Component.literal("MANTAH CORP: Transport destination uploaded: "
-                + destination.getX() + ", " + destination.getY() + ", " + destination.getZ() + "."));
+        player.sendSystemMessage(Component.literal("MANTAH CORP: TRANSPORT ROUTE UPLOADED for "
+                + squad.size() + " drones: " + destination.getX() + ", " + destination.getY() + ", " + destination.getZ() + "."));
         return InteractionResult.CONSUME;
     }
 

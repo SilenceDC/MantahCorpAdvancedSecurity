@@ -191,22 +191,9 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             return;
         }
 
-        // Repair dinosaurs suspended by an older build's freeze-in-midair behaviour.
-        if (this.cornerIndex == 0 && this.captured && !this.originalTargetNoGravity
-                && !hasGroundSupport(target, serverLevel)) {
-            for (CaptureDroneEntity drone : getSquad(serverLevel, target)) {
-                drone.captured = false;
-                drone.hasDestination = false;
-                drone.entityData.set(SYNC_CAPTURED, false);
-                drone.entityData.set(SYNC_HAS_DESTINATION, false);
-            }
-            this.captured = false;
-            target.setNoGravity(false);
-            JurassicRebornBridge.setNoAi(target, this.originalTargetNoAi);
-            target.setDeltaMovement(new Vec3(0.0D,
-                    Math.min(target.getDeltaMovement().y, -0.08D), 0.0D));
-            notifyOwner(serverLevel, "MANTAH CORP: TARGET RELEASED TEMPORARILY TO SETTLE ON THE GROUND.");
-        }
+        // Ground support is checked before the containment field is first established.
+        // Once captured, do not revoke the field on every tick: Jurassic Reborn dinosaur
+        // hitboxes can leave a small visual gap above the floor, which used to cancel transport.
 
         Vec3 desired = getDesiredPosition(target);
         if ((this.tickCount & 1) == 0) moveTowardsFormation(desired, serverLevel);
@@ -288,7 +275,8 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
     private boolean hasGroundSupport(LivingEntity target, ServerLevel serverLevel) {
         // Probe slightly below the entity's feet. A solid collision here means the
         // dinosaur is standing on a surface rather than being held in mid-air.
-        AABB groundProbe = target.getBoundingBox().move(0.0D, -0.08D, 0.0D);
+        if (target.onGround() || target.isInWater()) return true;
+        AABB groundProbe = target.getBoundingBox().move(0.0D, -0.45D, 0.0D);
         return !serverLevel.noCollision(target, groundProbe);
     }
 
@@ -350,7 +338,9 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             return;
         }
 
-        Vec3 step = delta.scale(Math.min(0.085D, distance) / distance);
+        // Faster transport is still collision-checked, and the step is small enough
+        // to avoid teleport-like jumps while making long park transfers practical.
+        Vec3 step = delta.scale(Math.min(0.16D, distance) / distance);
         boolean moved = false;
         AABB directBox = target.getBoundingBox().move(step);
         if (serverLevel.noCollision(target, directBox)) {

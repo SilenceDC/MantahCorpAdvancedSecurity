@@ -54,6 +54,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private String patrolName = "Unnamed Patrol";
     private int patrolWaypointTicks;
     private BlockPos dockPosition;
+    private BlockPos dockApproachPosition;
+    private Vec3 lastDockProgressPosition;
+    private int dockStallTicks;
+    private int dockApproachAttempts;
     private Order order = Order.FOLLOW;
     private int batteryTicks = 24_000;
     private int sleepOrderTicks;
@@ -62,7 +66,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private Vec3 lastNavigationTarget;
     private int lastNavigationRefreshTick = -100;
 
-    public enum Order { FOLLOW, PATROL, RETURN_TO_DOCK, HOLD, SLEEP_TARGET }
+    public enum Order { FOLLOW, PATROL, RETURN_TO_DOCK, HOLD, SLEEP_TARGET, SCAN_TARGET }
 
     public BradEntity(EntityType<? extends BradEntity> type, Level level) {
         super(type, level);
@@ -170,6 +174,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (this.ownerUuid == null) setOwner(player);
         this.order = Order.FOLLOW;
         this.orderedTargetUuid = null;
+        this.dockApproachPosition = null;
+        this.dockStallTicks = 0;
+        this.lastNavigationRefreshTick = -100;
+        this.lastNavigationTarget = null;
         this.getNavigation().stop();
         this.messageOwner(player, "BRAD: FOLLOW MODE ENGAGED");
     }
@@ -178,6 +186,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         if (this.ownerUuid == null) setOwner(player);
         this.order = Order.HOLD;
         this.orderedTargetUuid = null;
+        this.lastNavigationRefreshTick = -100;
+        this.lastNavigationTarget = null;
         this.getNavigation().stop();
         this.messageOwner(player, "BRAD: POSITION HOLD. Awaiting further instructions.");
     }
@@ -203,6 +213,11 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         }
         this.order = Order.RETURN_TO_DOCK;
         this.orderedTargetUuid = null;
+        this.dockApproachPosition = null;
+        this.dockStallTicks = 0;
+        this.lastDockProgressPosition = this.position();
+        this.lastNavigationRefreshTick = -100;
+        this.lastNavigationTarget = null;
         this.getNavigation().stop();
         this.messageOwner(player, "BRAD: RETURNING TO REGISTERED CHARGING DOCK.");
     }
@@ -210,6 +225,11 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     public void assignDock(BlockPos dock, Player player) {
         if (this.ownerUuid == null) setOwner(player);
         this.dockPosition = dock.immutable();
+        this.dockApproachPosition = null;
+        this.dockStallTicks = 0;
+        this.lastDockProgressPosition = this.position();
+        this.lastNavigationRefreshTick = -100;
+        this.lastNavigationTarget = null;
         this.order = Order.RETURN_TO_DOCK;
         this.getNavigation().stop();
         this.messageOwner(player, "BRAD: CHARGING DOCK REGISTERED.");
@@ -240,13 +260,13 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public void commandScan(LivingEntity target, Player issuer) {
-        if (!JurassicRebornBridge.isDinosaur(target)) return;
-        this.triggerAnim("action", "scan");
-        if (this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.END_ROD,
-                    target.getX(), target.getEyeY(), target.getZ(), 16, 0.35, 0.25, 0.35, 0.025);
-        }
-        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // BRAD SCAN] " + JurassicRebornBridge.scanReport(target)));
+        if (!this.isOwnedBy(issuer) || !JurassicRebornBridge.isDinosaur(target)) return;
+        this.orderedTargetUuid = target.getUUID();
+        this.order = Order.SCAN_TARGET;
+        this.lastNavigationTarget = null;
+        this.lastNavigationRefreshTick = -100;
+        this.getNavigation().stop();
+        this.messageOwner(issuer, "BRAD: MEDICAL SCAN ORDER RECEIVED. Moving to the dinosaur.");
     }
 
     public void commandSleep(LivingEntity target, Player issuer) {
@@ -254,11 +274,14 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             issuer.sendSystemMessage(Component.literal("BRAD: No compatible dinosaur target."));
             return;
         }
+        if (!this.isOwnedBy(issuer)) return;
         this.orderedTargetUuid = target.getUUID();
         this.order = Order.SLEEP_TARGET;
         this.sleepOrderTicks = 0;
-        this.triggerAnim("action", "tranquilize");
-        issuer.sendSystemMessage(Component.literal("BRAD: TRANQUILIZER ORDER RECEIVED. Moving to firing position."));
+        this.lastNavigationTarget = null;
+        this.lastNavigationRefreshTick = -100;
+        this.getNavigation().stop();
+        issuer.sendSystemMessage(Component.literal("BRAD: TRANQ GAS ORDER RECEIVED. Moving to firing position."));
     }
 
     @Override
@@ -286,6 +309,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             case PATROL -> updatePatrol();
             case RETURN_TO_DOCK -> updateDocking(serverLevel);
             case SLEEP_TARGET -> updateSleepOrder(serverLevel);
+            case SCAN_TARGET -> updateScanOrder(serverLevel);
             case HOLD -> this.getNavigation().stop();
         }
     }
@@ -375,23 +399,40 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         }
         if (!serverLevel.getBlockState(this.dockPosition).is(ModBlocks.BRAD_DOCK.get())) {
             this.dockPosition = null;
+            this.dockApproachPosition = null;
             this.order = Order.HOLD;
             this.getNavigation().stop();
             notifyOwner(serverLevel, "BRAD: CHARGING DOCK SIGNAL LOST. Unit is holding position.");
             return;
         }
-        Vec3 dockCenter = Vec3.atCenterOf(this.dockPosition.above());
-        if (this.position().distanceToSqr(dockCenter) > 3.2D) {
+
+        Vec3 dockCenter = Vec3.atCenterOf(this.dockApproachPosition == null
+                ? this.dockPosition.above() : this.dockApproachPosition);
+        double distance = this.position().distanceToSqr(dockCenter);
+        if (distance > 3.2D) {
+            if (this.tickCount % 20 == 0) {
+                boolean noProgress = this.lastDockProgressPosition != null
+                        && this.position().distanceToSqr(this.lastDockProgressPosition) < 0.04D;
+                if (this.getNavigation().isDone() || noProgress) this.dockStallTicks += 20;
+                else this.dockStallTicks = 0;
+                this.lastDockProgressPosition = this.position();
+
+                if (this.dockStallTicks >= 60) {
+                    replanDockApproach(serverLevel);
+                    this.dockStallTicks = 0;
+                }
+            }
             if ((this.tickCount % 8 == 0 || this.getNavigation().isDone())
                     && this.tickCount - this.lastNavigationRefreshTick >= 20) {
-                this.getNavigation().moveTo(dockCenter.x, dockCenter.y, dockCenter.z, 1.0D);
+                this.getNavigation().moveTo(dockCenter.x, dockCenter.y, dockCenter.z, 1.08D);
                 this.lastNavigationTarget = dockCenter;
                 this.lastNavigationRefreshTick = this.tickCount;
             }
         } else {
             this.getNavigation().stop();
+            this.dockStallTicks = 0;
+            this.dockApproachPosition = null;
             this.batteryTicks = Math.min(24_000, this.batteryTicks + 12);
-            // The dock is also a maintenance station: repair is rate-limited to once per second.
             if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth()) {
                 this.heal(1.0F);
             }
@@ -400,6 +441,69 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                 notifyOwner(serverLevel, "BRAD: BATTERY FULL. SYSTEMS ONLINE.");
             }
         }
+    }
+
+    private void replanDockApproach(ServerLevel serverLevel) {
+        BlockPos[] candidates = {
+                this.dockPosition.north().above(),
+                this.dockPosition.south().above(),
+                this.dockPosition.east().above(),
+                this.dockPosition.west().above()
+        };
+        for (int offset = 0; offset < candidates.length; offset++) {
+            BlockPos candidate = candidates[(this.dockApproachAttempts + offset) % candidates.length];
+            if (serverLevel.getBlockState(candidate).isAir()
+                    && serverLevel.getBlockState(candidate.above()).isAir()
+                    && serverLevel.getBlockState(candidate.below()).blocksMotion()) {
+                this.dockApproachPosition = candidate.immutable();
+                this.dockApproachAttempts = (this.dockApproachAttempts + offset + 1) % candidates.length;
+                this.getNavigation().stop();
+                this.lastNavigationRefreshTick = -100;
+                notifyOwner(serverLevel, "BRAD: DOCK PATH BLOCKED. REPLANNING FROM AN ALTERNATE APPROACH.");
+                return;
+            }
+        }
+        this.dockApproachPosition = this.dockPosition.above();
+        this.getNavigation().stop();
+        this.lastNavigationRefreshTick = -100;
+        notifyOwner(serverLevel, "BRAD: DOCK PATH BLOCKED. RETRYING DIRECT APPROACH.");
+    }
+
+    private void updateScanOrder(ServerLevel serverLevel) {
+        if (this.orderedTargetUuid == null) {
+            this.order = Order.FOLLOW;
+            return;
+        }
+        var entity = serverLevel.getEntity(this.orderedTargetUuid);
+        if (!(entity instanceof LivingEntity target) || !target.isAlive() || !JurassicRebornBridge.isDinosaur(target)) {
+            this.orderedTargetUuid = null;
+            this.order = Order.FOLLOW;
+            notifyOwner(serverLevel, "BRAD: MEDICAL SCAN CANCELLED. TARGET LOST.");
+            return;
+        }
+
+        double distance = this.distanceToSqr(target);
+        if (distance > 100.0D || !this.hasLineOfSight(target)) {
+            boolean targetMoved = this.lastNavigationTarget == null
+                    || target.position().distanceToSqr(this.lastNavigationTarget) > 4.0D;
+            boolean retryDue = this.tickCount - this.lastNavigationRefreshTick >= 20;
+            if (retryDue && (this.getNavigation().isDone() || targetMoved)) {
+                this.getNavigation().moveTo(target, 1.08D);
+                this.lastNavigationTarget = target.position();
+                this.lastNavigationRefreshTick = this.tickCount;
+            }
+            return;
+        }
+
+        this.getNavigation().stop();
+        this.lastNavigationTarget = null;
+        this.lookAt(target, 30.0F, 30.0F);
+        this.triggerAnim("action", "scan");
+        serverLevel.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getEyeY(), target.getZ(),
+                16, 0.35D, 0.25D, 0.35D, 0.025D);
+        notifyOwner(serverLevel, "BRAD MEDICAL SCAN: " + JurassicRebornBridge.scanReport(target));
+        this.orderedTargetUuid = null;
+        this.order = Order.FOLLOW;
     }
 
     private void updateSleepOrder(ServerLevel serverLevel) {

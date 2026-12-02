@@ -75,6 +75,14 @@ public final class ModCommands {
                         b -> b.movePatrolWaypoint(IntegerArgumentType.getInteger(c, "from"), IntegerArgumentType.getInteger(c, "to"), c.getSource().getPlayer())))))))
             .then(Commands.literal("returndock").then(Commands.argument("id", IntegerArgumentType.integer())
                 .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandReturnToDock(c.getSource().getPlayer())))))
+            .then(Commands.literal("scan").then(Commands.argument("id", IntegerArgumentType.integer())
+                .then(Commands.argument("target", IntegerArgumentType.integer()).executes(c ->
+                    commandBradTarget(c.getSource(), IntegerArgumentType.getInteger(c, "id"),
+                            IntegerArgumentType.getInteger(c, "target"), false)))))
+            .then(Commands.literal("tranq").then(Commands.argument("id", IntegerArgumentType.integer())
+                .then(Commands.argument("target", IntegerArgumentType.integer()).executes(c ->
+                    commandBradTarget(c.getSource(), IntegerArgumentType.getInteger(c, "id"),
+                            IntegerArgumentType.getInteger(c, "target"), true)))))
             .then(Commands.literal("recalldrones").executes(c -> recallDrones(c.getSource())))
             .then(Commands.literal("deploydrones").executes(c -> deployDrones(c.getSource())))
             .then(Commands.literal("deploy").then(Commands.argument("target", IntegerArgumentType.integer())
@@ -105,11 +113,38 @@ public final class ModCommands {
         return entity instanceof BradEntity brad && brad.isOwnedBy(player) ? List.of(brad) : List.of();
     }
 
+    private static int commandBradTarget(CommandSourceStack source, int bradId, int targetId, boolean tranquilize)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Player player = source.getPlayerOrException();
+        ServerLevel level = source.getLevel();
+        List<BradEntity> units = findBrads(source, bradId, player);
+        var entity = level.getEntity(targetId);
+        if (units.isEmpty()) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "MANTAH CORP: No owned BRAD is available for this medical order."));
+            return 0;
+        }
+        if (!(entity instanceof LivingEntity target) || !target.isAlive()
+                || !JurassicRebornBridge.isDinosaur(target)
+                || player.distanceToSqr(target) > 96.0D * 96.0D) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "MANTAH CORP: Selected dinosaur is unavailable or outside the 96-block command range."));
+            return 0;
+        }
+        BradEntity brad = units.stream()
+                .min((a, b) -> Double.compare(a.distanceToSqr(target), b.distanceToSqr(target)))
+                .orElse(null);
+        if (brad == null) return 0;
+        if (tranquilize) brad.commandSleep(target, player);
+        else brad.commandScan(target, player);
+        return 1;
+    }
+
     private static int recallDrones(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Player player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
         List<CaptureDroneEntity> drones = level.getEntitiesOfClass(CaptureDroneEntity.class,
-                player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D), d -> player.getUUID().equals(d.getOwnerUuid()));
+                player.getBoundingBox().inflate(512.0D, 256.0D, 512.0D), d -> player.getUUID().equals(d.getOwnerUuid()));
         Set<UUID> groups = new HashSet<>();
         for (CaptureDroneEntity drone : drones) if (drone.getGroupUuid() != null) groups.add(drone.getGroupUuid());
         Set<UUID> released = new HashSet<>();
@@ -128,7 +163,7 @@ public final class ModCommands {
         Player player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
         List<CaptureDroneEntity> owned = level.getEntitiesOfClass(CaptureDroneEntity.class,
-                player.getBoundingBox().inflate(256.0D, 128.0D, 256.0D),
+                player.getBoundingBox().inflate(512.0D, 256.0D, 512.0D),
                 drone -> player.getUUID().equals(drone.getOwnerUuid()));
         UUID selectedGroup = null;
         if (droneId >= 0) {

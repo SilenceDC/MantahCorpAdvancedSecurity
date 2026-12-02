@@ -72,10 +72,16 @@ public final class JurassicRebornBridge {
             String age = invokeString(entity, "getGrowthStage", "Unknown age class");
             String sleeping = String.valueOf(entity.getClass().getMethod("isSleeping").invoke(entity));
             String ageDays = String.valueOf(entity.getClass().getMethod("getDinosaurAge").invoke(entity));
+            double healthRatio = entity.getMaxHealth() <= 0.0F ? 0.0D : entity.getHealth() / entity.getMaxHealth();
+            String condition = healthRatio >= 0.85D ? "STABLE"
+                    : healthRatio >= 0.55D ? "MINOR INJURIES"
+                    : healthRatio >= 0.25D ? "WOUNDED" : "CRITICAL";
+            int healthPercent = (int) Math.round(healthRatio * 100.0D);
             return "Species: " + species
                     + " | Growth: " + age
                     + " | Age: " + ageDays + " days"
                     + " | Sleeping: " + sleeping
+                    + " | Medical: " + condition + " (" + healthPercent + "%)"
                     + " | Health: " + Math.round(entity.getHealth()) + "/" + Math.round(entity.getMaxHealth());
         } catch (ReflectiveOperationException | LinkageError ex) {
             return "Jurassic Reborn entity detected; detailed scan data unavailable (API mismatch).";

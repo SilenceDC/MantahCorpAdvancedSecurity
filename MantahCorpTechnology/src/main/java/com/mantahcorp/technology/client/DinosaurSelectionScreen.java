@@ -11,22 +11,32 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Nearby dinosaur picker for quick, reliable drone deployment. */
+/** Nearby dinosaur selector for drone deployment or a selected BRAD's medical mission. */
 public final class DinosaurSelectionScreen extends Screen {
     private final Screen parent;
+    private final int bradId;
     private final List<LivingEntity> targets = new ArrayList<>();
     private int left;
     private int top;
 
+    /** Opens the normal drone deployment picker. */
     public DinosaurSelectionScreen(Screen parent) {
-        super(Component.literal("Mantah Corp // Select Containment Target"));
+        this(parent, -1);
+    }
+
+    /** Opens the BRAD medical-action picker for a specific owned BRAD. */
+    public DinosaurSelectionScreen(Screen parent, int bradId) {
+        super(Component.literal(bradId < 0
+                ? "Mantah Corp // Select Containment Target"
+                : "Mantah Corp // BRAD Medical Operations"));
         this.parent = parent;
+        this.bradId = bradId;
     }
 
     @Override
     protected void init() {
-        this.left = (this.width - 390) / 2;
-        this.top = (this.height - 270) / 2;
+        this.left = (this.width - 540) / 2;
+        this.top = (this.height - 340) / 2;
         this.targets.clear();
         if (this.minecraft != null && this.minecraft.player != null) {
             var player = this.minecraft.player;
@@ -38,24 +48,39 @@ public final class DinosaurSelectionScreen extends Screen {
         }
 
         addRenderableWidget(Button.builder(Component.literal("BACK TO TABLET"), button -> onClose())
-                .bounds(left + 12, top + 230, 150, 22).build());
+                .bounds(left + 12, top + 306, 150, 22).build());
         int rows = Math.min(8, targets.size());
         for (int i = 0; i < rows; i++) {
             LivingEntity target = targets.get(i);
             int entityId = target.getId();
-            String name = target.getDisplayName().getString();
-            int distance = Math.round(this.minecraft.player.distanceTo(target));
-            String label = name + "  |  " + distance + "m  |  DEPLOY";
-            addRenderableWidget(Button.builder(Component.literal(label), button -> deploy(entityId))
-                    .bounds(left + 12, top + 48 + i * 21, 366, 19).build());
+            if (bradId < 0) {
+                String label = target.getDisplayName().getString() + "  |  "
+                        + Math.round(this.minecraft.player.distanceTo(target)) + "m  |  DEPLOY 4 DRONES";
+                addRenderableWidget(Button.builder(Component.literal(label), button -> deploy(entityId))
+                        .bounds(left + 12, top + 52 + i * 30, 516, 25).build());
+            } else {
+                addRenderableWidget(Button.builder(Component.literal("MEDICAL SCAN"), button -> order(entityId, false))
+                        .bounds(left + 254, top + 52 + i * 30, 122, 25).build());
+                addRenderableWidget(Button.builder(Component.literal("TRANQ GAS"), button -> order(entityId, true))
+                        .bounds(left + 384, top + 52 + i * 30, 122, 25).build());
+            }
         }
     }
 
     private void deploy(int entityId) {
-        if (this.minecraft != null && this.minecraft.player != null) {
-            this.minecraft.player.connection.sendCommand("mctech deploy " + entityId);
-        }
+        sendCommand("mctech deploy " + entityId);
         onClose();
+    }
+
+    private void order(int entityId, boolean tranquilize) {
+        sendCommand("mctech " + (tranquilize ? "tranq " : "scan ") + bradId + " " + entityId);
+        onClose();
+    }
+
+    private void sendCommand(String command) {
+        if (this.minecraft != null && this.minecraft.player != null) {
+            this.minecraft.player.connection.sendCommand(command);
+        }
     }
 
     @Override
@@ -66,18 +91,31 @@ public final class DinosaurSelectionScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(left, top, left + 390, top + 270, 0xEE101820);
-        graphics.fill(left, top, left + 390, top + 30, 0xFF203746);
-        graphics.drawString(this.font, "MANTAH CORP  //  CONTAINMENT TARGET SELECTION",
+        graphics.fill(left, top, left + 540, top + 340, 0xEE101820);
+        graphics.fill(left, top, left + 540, top + 30, 0xFF203746);
+        graphics.drawString(this.font, bradId < 0
+                ? "MANTAH CORP  //  CONTAINMENT TARGET SELECTION"
+                : "MANTAH CORP  //  BRAD MEDICAL OPERATIONS",
                 left + 12, top + 11, 0xFFE7F4FA, false);
         graphics.drawString(this.font, "DINOSAURS WITHIN 80 BLOCKS: " + targets.size(),
                 left + 12, top + 34, 0xFFFFA23A, false);
+        if (bradId >= 0) {
+            graphics.drawString(this.font, "TARGET", left + 16, top + 44, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "SCAN FOR HEALTH", left + 254, top + 44, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "TRANQUILIZER GAS", left + 384, top + 44, 0xFF8FD3E8, false);
+            for (int i = 0; i < Math.min(8, targets.size()); i++) {
+                LivingEntity target = targets.get(i);
+                graphics.drawString(this.font, target.getDisplayName().getString() + "  |  "
+                                + Math.round(this.minecraft.player.distanceTo(target)) + "m",
+                        left + 16, top + 60 + i * 30, 0xFFE7F4FA, false);
+            }
+        }
         if (targets.isEmpty()) {
             graphics.drawString(this.font, "No compatible dinosaurs detected in deployment range.",
-                    left + 18, top + 78, 0xFFB8C6CE, false);
+                    left + 18, top + 82, 0xFFB8C6CE, false);
         } else if (targets.size() > 8) {
             graphics.drawString(this.font, "Showing the 8 closest eligible targets.",
-                    left + 190, top + 236, 0xFFB8C6CE, false);
+                    left + 352, top + 315, 0xFFB8C6CE, false);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
