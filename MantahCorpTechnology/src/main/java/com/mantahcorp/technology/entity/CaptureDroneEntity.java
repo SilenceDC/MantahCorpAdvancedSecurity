@@ -282,8 +282,8 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         for (int side = 0; side < 4; side++) {
             Vec3 a = corners[side];
             Vec3 b = corners[(side + 1) % 4];
-            for (int along = 0; along <= 1; along++) {
-                double t = along;
+            for (int along = 0; along <= 2; along++) {
+                double t = along / 2.0D;
                 double x = a.x + (b.x - a.x) * t;
                 double z = a.z + (b.z - a.z) * t;
                 for (int level = 0; level <= 1; level++) {
