@@ -5,6 +5,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.lwjgl.glfw.GLFW;
 
 /** Mouse-operated 8x8 drone destination pad linked to a nearby security monitor. */
@@ -46,7 +47,9 @@ public final class ControlStationScreen extends Screen {
     }
 
     private void sendDestination(int x, int z) {
-        int y = monitorPos.getY() + 1;
+        int y = this.minecraft != null && this.minecraft.level != null
+                ? this.minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+                : monitorPos.getY() + 1;
         sendCommand("mctech dronegoto -1 " + x + " " + y + " " + z);
         lastCommand = "Destination uploaded: " + x + ", " + y + ", " + z;
     }
