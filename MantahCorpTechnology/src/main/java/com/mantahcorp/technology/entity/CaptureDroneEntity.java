@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -31,6 +34,15 @@ import java.util.UUID;
 public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation HOVER = RawAnimation.begin().thenLoop("animation.drone.hover");
     private static final RawAnimation DEPLOY = RawAnimation.begin().thenPlay("animation.drone.deploy");
+    private static final EntityDataAccessor<String> SYNC_TARGET = SynchedEntityData.defineId(CaptureDroneEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SYNC_GROUP = SynchedEntityData.defineId(CaptureDroneEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> SYNC_OWNER = SynchedEntityData.defineId(CaptureDroneEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> SYNC_CAPTURED = SynchedEntityData.defineId(CaptureDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SYNC_HAS_DESTINATION = SynchedEntityData.defineId(CaptureDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final double[] CORNER_X = { Math.cos(Math.PI / 4.0D), Math.cos(3.0D * Math.PI / 4.0D),
+            Math.cos(5.0D * Math.PI / 4.0D), Math.cos(7.0D * Math.PI / 4.0D) };
+    private static final double[] CORNER_Z = { Math.sin(Math.PI / 4.0D), Math.sin(3.0D * Math.PI / 4.0D),
+            Math.sin(5.0D * Math.PI / 4.0D), Math.sin(7.0D * Math.PI / 4.0D) };
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private UUID targetUuid;
@@ -50,6 +62,8 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
     private int destinationNoticeCooldown;
     private List<CaptureDroneEntity> cachedSquad = List.of();
     private int lastSquadRefresh = -100;
+    private transient LivingEntity cachedTarget;
+    private int lastTargetLookupTick = -100;
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
@@ -57,6 +71,30 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
                 .add(Attributes.MOVEMENT_SPEED, 0.0D)
                 .add(Attributes.FOLLOW_RANGE, 64.0D)
                 .add(Attributes.ARMOR, 4.0D);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SYNC_TARGET, "");
+        builder.define(SYNC_GROUP, "");
+        builder.define(SYNC_OWNER, "");
+        builder.define(SYNC_CAPTURED, false);
+        builder.define(SYNC_HAS_DESTINATION, false);
+    }
+
+    private void syncClientState() {
+        this.entityData.set(SYNC_TARGET, this.targetUuid == null ? "" : this.targetUuid.toString());
+        this.entityData.set(SYNC_GROUP, this.groupUuid == null ? "" : this.groupUuid.toString());
+        this.entityData.set(SYNC_OWNER, this.ownerUuid == null ? "" : this.ownerUuid.toString());
+        this.entityData.set(SYNC_CAPTURED, this.captured);
+        this.entityData.set(SYNC_HAS_DESTINATION, this.hasDestination);
+    }
+
+    private UUID syncedUuid(EntityDataAccessor<String> accessor) {
+        String value = this.entityData.get(accessor);
+        if (value.isEmpty()) return null;
+        try { return UUID.fromString(value); } catch (IllegalArgumentException ignored) { return null; }
     }
 
     public CaptureDroneEntity(EntityType<? extends CaptureDroneEntity> type, Level level) {
@@ -71,6 +109,8 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         this.targetUuid = target.getUUID();
         this.groupUuid = group;
         this.ownerUuid = owner;
+        syncClientState();
+        this.cachedTarget = target;
         this.cornerIndex = corner;
         this.originalTargetNoAi = JurassicRebornBridge.isNoAi(target);
         this.originalTargetNoGravity = target.isNoGravity();
@@ -78,9 +118,11 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         this.triggerAnim("action", "deploy");
     }
 
-    public UUID getTargetUuid() { return this.targetUuid; }
-    public UUID getGroupUuid() { return this.groupUuid; }
-    public UUID getOwnerUuid() { return this.ownerUuid; }
+    public UUID getTargetUuid() { return this.level().isClientSide() ? syncedUuid(SYNC_TARGET) : this.targetUuid; }
+    public UUID getGroupUuid() { return this.level().isClientSide() ? syncedUuid(SYNC_GROUP) : this.groupUuid; }
+    public UUID getOwnerUuid() { return this.level().isClientSide() ? syncedUuid(SYNC_OWNER) : this.ownerUuid; }
+    public boolean isCaptured() { return this.level().isClientSide() ? this.entityData.get(SYNC_CAPTURED) : this.captured; }
+    public boolean hasDestination() { return this.level().isClientSide() ? this.entityData.get(SYNC_HAS_DESTINATION) : this.hasDestination; }
     public int getCornerIndex() { return this.cornerIndex; }
 
     public void setGasCommand(boolean enabled) {
@@ -94,6 +136,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         this.destinationY = blockPos.getY() + 0.5D;
         this.destinationZ = blockPos.getZ() + 0.5D;
         this.hasDestination = true;
+        this.entityData.set(SYNC_HAS_DESTINATION, true);
     }
 
     @Override
@@ -105,26 +148,34 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             this.discard();
             return;
         }
-        Entity entity = serverLevel.getEntity(this.targetUuid);
-        if (!(entity instanceof LivingEntity target) || !target.isAlive() || !JurassicRebornBridge.isDinosaur(target)) {
+        if (this.cachedTarget == null || this.cachedTarget.isRemoved()
+                || this.tickCount - this.lastTargetLookupTick >= 20) {
+            Entity entity = serverLevel.getEntity(this.targetUuid);
+            this.cachedTarget = entity instanceof LivingEntity living ? living : null;
+            this.lastTargetLookupTick = this.tickCount;
+        }
+        LivingEntity target = this.cachedTarget;
+        if (target == null || !target.isAlive() || !JurassicRebornBridge.isDinosaur(target)) {
             if (this.cornerIndex == 0) releaseTargetIfCaptured(serverLevel, null);
             this.discard();
             return;
         }
 
         Vec3 desired = getDesiredPosition(target);
-        Vec3 next = this.position().lerp(desired, 0.24D);
-        if (serverLevel.noCollision(this, this.getBoundingBox().move(next.subtract(this.position())))) {
-            this.setPos(next);
+        if ((this.tickCount & 1) == 0) {
+            Vec3 next = this.position().lerp(desired, 0.42D);
+            if (serverLevel.noCollision(this, this.getBoundingBox().move(next.subtract(this.position())))) {
+                this.setPos(next);
+            }
         }
         this.setYRot((float) (Math.atan2(desired.z - this.getZ(), desired.x - this.getX()) * (180.0D / Math.PI)) - 90.0F);
 
         if (this.gasTicksRemaining > 0) {
-            if (this.tickCount % 2 == 0) {
+            if (this.cornerIndex == 0 && this.tickCount % 6 == 0) {
                 serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() - 0.3D, this.getZ(),
-                        3, 0.28D, 0.22D, 0.28D, 0.012D);
+                        2, 0.22D, 0.16D, 0.22D, 0.008D);
                 serverLevel.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() - 0.35D, this.getZ(),
-                        4, 0.34D, 0.24D, 0.34D, 0.008D);
+                        2, 0.24D, 0.18D, 0.24D, 0.006D);
             }
             this.gasTicksRemaining--;
         }
@@ -133,7 +184,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         // times per second rather than making four large AABB entity queries every game tick.
         List<CaptureDroneEntity> squad = List.of();
         if (this.cornerIndex == 0) {
-            if (this.tickCount - this.lastSquadRefresh >= 5 || this.cachedSquad.isEmpty()) {
+            if (this.tickCount - this.lastSquadRefresh >= 10 || this.cachedSquad.isEmpty()) {
                 this.cachedSquad = getSquad(serverLevel, target);
                 this.lastSquadRefresh = this.tickCount;
             }
@@ -173,33 +224,23 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
                 }
                 target.setDeltaMovement(Vec3.ZERO);
                 moveContainedTarget(target, serverLevel);
-                if (this.tickCount % 12 == 0) renderPerimeter(serverLevel, target);
+                if (this.tickCount % 30 == 0) renderPerimeter(serverLevel, target);
             }
         }
 
-        if (this.cornerIndex != 0 && this.captured && this.tickCount % 40 == 0
-                && getSquad(serverLevel, target).size() != 4) {
-            releaseGroup(serverLevel, this.groupUuid, this.targetUuid);
-            return;
-        }
-
-        if (this.tickCount % 20 == 0) {
-            serverLevel.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() - 0.12D, this.getZ(),
-                    2, 0.08D, 0.03D, 0.08D, 0.01D);
-        }
+        if (this.tickCount % 20 == 0) syncClientState();
     }
 
     private Vec3 getDesiredPosition(LivingEntity target) {
-        double angle = (this.cornerIndex * Math.PI / 2.0D) + Math.PI / 4.0D;
         double radius = 4.15D;
-        double x = target.getX() + Math.cos(angle) * radius;
-        double z = target.getZ() + Math.sin(angle) * radius;
+        double x = target.getX() + CORNER_X[this.cornerIndex & 3] * radius;
+        double z = target.getZ() + CORNER_Z[this.cornerIndex & 3] * radius;
         double y = target.getY() + Math.max(2.8D, target.getBbHeight() + 1.55D);
         return new Vec3(x, y, z);
     }
 
     private List<CaptureDroneEntity> getSquad(ServerLevel serverLevel, LivingEntity target) {
-        AABB search = target.getBoundingBox().inflate(40.0D, 16.0D, 40.0D);
+        AABB search = target.getBoundingBox().inflate(12.0D, 8.0D, 12.0D);
         return serverLevel.getEntitiesOfClass(CaptureDroneEntity.class, search,
                 drone -> this.groupUuid.equals(drone.groupUuid) && this.targetUuid.equals(drone.targetUuid));
     }
@@ -226,14 +267,13 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
         }
     }
 
-    /** Emits a sparse, animated particle lattice. It is intentionally visual-only, not collision geometry. */
+    /** Emits a brief orange perimeter pulse every 30 ticks; it is visual-only, not collision geometry. */
     private void renderPerimeter(ServerLevel serverLevel, LivingEntity target) {
         Vec3[] corners = new Vec3[4];
         for (int i = 0; i < 4; i++) {
-            double angle = (i * Math.PI / 2.0D) + Math.PI / 4.0D;
-            corners[i] = new Vec3(target.getX() + Math.cos(angle) * 4.15D,
+            corners[i] = new Vec3(target.getX() + CORNER_X[i] * 4.15D,
                     target.getY() + Math.max(2.8D, target.getBbHeight() + 1.55D),
-                    target.getZ() + Math.sin(angle) * 4.15D);
+                    target.getZ() + CORNER_Z[i] * 4.15D);
         }
         double baseY = target.getY() + 0.05D;
         double height = Math.max(2.65D, target.getBbHeight() + 0.7D);
@@ -246,9 +286,9 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
                 double t = along / 2.0D;
                 double x = a.x + (b.x - a.x) * t;
                 double z = a.z + (b.z - a.z) * t;
-                for (int level = 0; level <= 2; level++) {
-                    double y = baseY + (height * level / 2.0D);
-                    serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.018D, 0.018D, 0.018D, 0.0D);
+                for (int level = 0; level <= 1; level++) {
+                    double y = baseY + (height * level);
+                    serverLevel.sendParticles(ParticleTypes.FLAME, x, y, z, 1, 0.01D, 0.01D, 0.01D, 0.0D);
                 }
             }
         }
@@ -274,7 +314,7 @@ public class CaptureDroneEntity extends PathfinderMob implements GeoEntity {
             target.setNoGravity(originalNoGravity);
             target.setDeltaMovement(Vec3.ZERO);
         }
-        for (CaptureDroneEntity drone : squad) drone.discard();
+        for (CaptureDroneEntity drone : squad) { drone.syncClientState(); drone.discard(); }
     }
 
     private void releaseTargetIfCaptured(ServerLevel serverLevel, LivingEntity target) {

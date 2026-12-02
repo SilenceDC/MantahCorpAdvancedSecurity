@@ -76,7 +76,18 @@ public final class ModCommands {
             .then(Commands.literal("returndock").then(Commands.argument("id", IntegerArgumentType.integer())
                 .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandReturnToDock(c.getSource().getPlayer())))))
             .then(Commands.literal("recalldrones").executes(c -> recallDrones(c.getSource())))
-            .then(Commands.literal("deploydrones").executes(c -> deployDrones(c.getSource())));
+            .then(Commands.literal("deploydrones").executes(c -> deployDrones(c.getSource())))
+            .then(Commands.literal("deploy").then(Commands.argument("target", IntegerArgumentType.integer())
+                .executes(c -> deployDronesOnTarget(c.getSource(), IntegerArgumentType.getInteger(c, "target")))))
+            .then(Commands.literal("dronegoto").then(Commands.argument("id", IntegerArgumentType.integer())
+                .then(Commands.argument("x", IntegerArgumentType.integer())
+                .then(Commands.argument("y", IntegerArgumentType.integer())
+                .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c ->
+                    moveDroneSquads(c.getSource(),
+                        IntegerArgumentType.getInteger(c, "id"),
+                        new BlockPos(IntegerArgumentType.getInteger(c, "x"),
+                            IntegerArgumentType.getInteger(c, "y"),
+                            IntegerArgumentType.getInteger(c, "z")))))))));
         event.getDispatcher().register(root);
     }
 
@@ -110,6 +121,60 @@ public final class ModCommands {
         }
         player.sendSystemMessage(net.minecraft.network.chat.Component.literal("MANTAH CORP: Recalled " + drones.size() + " containment drone(s) across " + groups.size() + " squad(s)."));
         return drones.size();
+    }
+
+    private static int moveDroneSquads(CommandSourceStack source, int droneId, BlockPos destination)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Player player = source.getPlayerOrException();
+        ServerLevel level = source.getLevel();
+        List<CaptureDroneEntity> owned = level.getEntitiesOfClass(CaptureDroneEntity.class,
+                player.getBoundingBox().inflate(256.0D, 128.0D, 256.0D),
+                drone -> player.getUUID().equals(drone.getOwnerUuid()));
+        UUID selectedGroup = null;
+        if (droneId >= 0) {
+            var entity = level.getEntity(droneId);
+            if (!(entity instanceof CaptureDroneEntity selected)
+                    || !player.getUUID().equals(selected.getOwnerUuid())) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "MANTAH CORP: Selected drone is not under your command."));
+                return 0;
+            }
+            selectedGroup = selected.getGroupUuid();
+        }
+        int assigned = 0;
+        for (CaptureDroneEntity drone : owned) {
+            if (drone.getGroupUuid() != null && (droneId == -1 || drone.getGroupUuid().equals(selectedGroup))) {
+                drone.setDestination(destination);
+                assigned++;
+            }
+        }
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "MANTAH CORP: NAVIGATION ORDER UPLOADED. " + assigned + " drone(s) assigned to "
+                        + destination.getX() + ", " + destination.getY() + ", " + destination.getZ() + "."));
+        return assigned;
+    }
+
+    private static int deployDronesOnTarget(CommandSourceStack source, int targetId) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Player player = source.getPlayerOrException();
+        ServerLevel level = source.getLevel();
+        var entity = level.getEntity(targetId);
+        if (!(entity instanceof LivingEntity target) || !target.isAlive()
+                || !JurassicRebornBridge.isDinosaur(target)
+                || player.distanceToSqr(target) > 80.0D * 80.0D) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "MANTAH CORP: Selected dinosaur is unavailable or outside the 80-block deployment radius."));
+            return 0;
+        }
+        boolean active = level.getEntitiesOfClass(CaptureDroneEntity.class,
+                target.getBoundingBox().inflate(12.0D, 8.0D, 12.0D),
+                d -> player.getUUID().equals(d.getOwnerUuid()) && target.getUUID().equals(d.getTargetUuid())).size() >= 4;
+        if (active) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "MANTAH CORP: This dinosaur already has your active containment squad."));
+            return 0;
+        }
+        ContainmentControllerItem.deploySquad(level, player, target, false);
+        return 4;
     }
 
     private static int deployDrones(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

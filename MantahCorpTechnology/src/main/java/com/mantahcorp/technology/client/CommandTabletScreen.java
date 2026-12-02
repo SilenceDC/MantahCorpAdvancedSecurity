@@ -100,8 +100,11 @@ public final class CommandTabletScreen extends Screen {
         addButton("Hold", left + 82, actionsY, 60, () -> run("hold " + selectedId));
         addButton("Return dock", left + 146, actionsY, 86, () -> run("returndock " + selectedId));
         addButton("Recall BRAD", left + 236, actionsY, 90, () -> run("recall " + selectedId));
-        addButton("Deploy drones", left + 330, actionsY, 88, () -> run("deploydrones"));
+        addButton("Choose dinosaur", left + 330, actionsY, 88, () -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new DinosaurSelectionScreen(this));
+        });
         addButton("Recall drones", left + 422, actionsY, 78, () -> run("recalldrones"));
+        addButton("Move drones to aimed block", left + 12, top + 230, 190, () -> sendDronesToAimedBlock());
     }
 
     private void addButton(String label, int x, int y, int width, Runnable action) {
@@ -133,6 +136,15 @@ public final class CommandTabletScreen extends Screen {
     }
 
     private void runSelected(String command) { run(command); }
+
+    private void sendDronesToAimedBlock() {
+        if (this.minecraft == null || this.minecraft.player == null) return;
+        BlockPos destination = this.minecraft.player.blockPosition().below();
+        HitResult hit = this.minecraft.hitResult;
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK)
+            destination = blockHit.getBlockPos().above();
+        run("dronegoto -1 " + destination.getX() + " " + destination.getY() + " " + destination.getZ());
+    }
 
     private void addWaypoint() {
         if (this.minecraft == null || this.minecraft.player == null) return;
@@ -187,8 +199,8 @@ public final class CommandTabletScreen extends Screen {
                 ? this.minecraft.player.level().getEntitiesOfClass(com.mantahcorp.technology.entity.CaptureDroneEntity.class,
                     this.minecraft.player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D),
                     d -> this.minecraft.player.getUUID().equals(d.getOwnerUuid())).size() : 0;
-        graphics.drawString(this.font, "Containment drones in range: " + droneCount + "  |  Aim at a dinosaur to deploy 4.",
-                left + 12, top + 232, 0xFFB8C6CE, false);
+        graphics.drawString(this.font, "Owned containment drones nearby: " + droneCount,
+                left + 12, top + 216, 0xFFB8C6CE, false);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

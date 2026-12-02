@@ -36,12 +36,14 @@ import java.util.List;
 public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.brad.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.brad.walk");
+    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.brad.run");
     private static final RawAnimation SCAN = RawAnimation.begin().thenPlay("animation.brad.scan");
     private static final RawAnimation TRANQ = RawAnimation.begin().thenPlay("animation.brad.tranquilize");
     private static final EntityDataAccessor<String> SYNC_ROUTE = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SYNC_ORDER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SYNC_NAME = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> SYNC_BATTERY = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> SYNC_OWNER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private UUID ownerUuid;
@@ -83,6 +85,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         builder.define(SYNC_ORDER, Order.FOLLOW.name());
         builder.define(SYNC_NAME, "Unnamed Patrol");
         builder.define(SYNC_BATTERY, 100);
+        builder.define(SYNC_OWNER, "");
     }
 
     private void syncClientState() {
@@ -95,6 +98,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.entityData.set(SYNC_ORDER, this.order.name());
         this.entityData.set(SYNC_NAME, this.patrolName);
         this.entityData.set(SYNC_BATTERY, getBatteryPercent());
+        this.entityData.set(SYNC_OWNER, this.ownerUuid == null ? "" : this.ownerUuid.toString());
     }
 
     @Override
@@ -105,11 +109,17 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     public void setOwner(Player player) {
         this.ownerUuid = player.getUUID();
+        this.entityData.set(SYNC_OWNER, this.ownerUuid.toString());
         this.setCustomName(Component.literal("BRAD-X"));
         this.setCustomNameVisible(true);
     }
 
-    public UUID getOwnerUuid() { return this.ownerUuid; }
+    public UUID getOwnerUuid() {
+        if (!this.level().isClientSide()) return this.ownerUuid;
+        String value = this.entityData.get(SYNC_OWNER);
+        if (value.isEmpty()) return null;
+        try { return UUID.fromString(value); } catch (IllegalArgumentException ignored) { return null; }
+    }
     public String getPatrolName() { return this.level().isClientSide() ? this.entityData.get(SYNC_NAME) : this.patrolName; }
     public int getPatrolWaypointCount() { return getPatrolWaypoints().size(); }
     public int getPatrolWaypointIndex() { return this.patrolWaypointIndex; }
@@ -152,7 +162,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     }
 
     public boolean isOwnedBy(Player player) {
-        return this.ownerUuid != null && this.ownerUuid.equals(player.getUUID());
+        UUID owner = getOwnerUuid();
+        return owner != null && owner.equals(player.getUUID());
     }
 
     public void commandFollow(Player player) {
@@ -510,8 +521,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "locomotion", 4, state ->
-                state.setAndContinue(state.isMoving() ? WALK : IDLE)));
+        controllers.add(new AnimationController<>(this, "locomotion", 4, state -> {
+            if (!state.isMoving()) return state.setAndContinue(IDLE);
+            return state.setAndContinue(this.getDeltaMovement().horizontalDistanceSqr() > 0.0025D ? RUN : WALK);
+        }));
         controllers.add(new AnimationController<>(this, "action", 0, state -> PlayState.STOP)
                 .triggerableAnim("scan", SCAN)
                 .triggerableAnim("tranquilize", TRANQ));

@@ -23,6 +23,10 @@ public final class ModItems {
             () -> new CommandTabletItem(new Item.Properties().stacksTo(1)));
     public static final Supplier<Item> CONTAINMENT_CONTROLLER = ITEMS.register("containment_controller",
             () -> new ContainmentControllerItem(new Item.Properties().stacksTo(1)));
+    public static final Supplier<Item> SECURITY_MONITOR_ITEM = ITEMS.register("security_monitor",
+            () -> new BlockItem(ModBlocks.SECURITY_MONITOR.get(), new Item.Properties()));
+    public static final Supplier<Item> SECURITY_CONTROL_STATION_ITEM = ITEMS.register("security_control_station",
+            () -> new BlockItem(ModBlocks.SECURITY_CONTROL_STATION.get(), new Item.Properties()));
     public static final Supplier<Item> BRAD_DOCK_ITEM = ITEMS.register("brad_charging_dock",
             () -> new BlockItem(ModBlocks.BRAD_DOCK.get(), new Item.Properties()));
 
@@ -35,6 +39,8 @@ public final class ModItems {
                         output.accept(COMMAND_TABLET.get());
                         output.accept(CONTAINMENT_CONTROLLER.get());
                         output.accept(BRAD_DOCK_ITEM.get());
+                        output.accept(SECURITY_MONITOR_ITEM.get());
+                        output.accept(SECURITY_CONTROL_STATION_ITEM.get());
                     })
                     .build());
 

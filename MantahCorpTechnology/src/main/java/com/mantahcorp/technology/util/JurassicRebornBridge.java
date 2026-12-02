@@ -12,18 +12,28 @@ import java.lang.reflect.Method;
  */
 public final class JurassicRebornBridge {
     private static final String DINO_CLASS = "net.vit.jurassicreborn.common.entities.DinosaurEntity";
+    private static volatile Class<?> dinosaurEntityClass;
+    private static volatile boolean dinosaurClassResolved;
 
     private JurassicRebornBridge() {}
 
     public static boolean isDinosaur(Entity entity) {
         if (entity == null) return false;
-        try {
-            ClassLoader loader = entity.getClass().getClassLoader();
-            Class<?> dinosaurClass = Class.forName(DINO_CLASS, false, loader);
-            return dinosaurClass.isInstance(entity);
-        } catch (ClassNotFoundException | LinkageError ignored) {
-            return false;
+        Class<?> dinosaurClass = dinosaurEntityClass;
+        if (!dinosaurClassResolved) {
+            synchronized (JurassicRebornBridge.class) {
+                if (!dinosaurClassResolved) {
+                    try {
+                        dinosaurEntityClass = Class.forName(DINO_CLASS, false, entity.getClass().getClassLoader());
+                    } catch (ClassNotFoundException | LinkageError ignored) {
+                        dinosaurEntityClass = null;
+                    }
+                    dinosaurClassResolved = true;
+                }
+                dinosaurClass = dinosaurEntityClass;
+            }
         }
+        return dinosaurClass != null && dinosaurClass.isInstance(entity);
     }
 
     public static boolean isNoAi(LivingEntity entity) {
