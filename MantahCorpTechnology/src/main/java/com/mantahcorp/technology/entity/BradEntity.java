@@ -501,7 +501,10 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.triggerAnim("action", "scan");
         serverLevel.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getEyeY(), target.getZ(),
                 16, 0.35D, 0.25D, 0.35D, 0.025D);
-        notifyOwner(serverLevel, "BRAD MEDICAL SCAN: " + JurassicRebornBridge.scanReport(target));
+        Player operator = this.ownerUuid == null ? null : serverLevel.getPlayerByUUID(this.ownerUuid);
+        if (operator != null) {
+            operator.sendSystemMessage(Component.literal("BRAD MEDICAL SCAN: " + JurassicRebornBridge.scanReport(target)));
+        }
         this.orderedTargetUuid = null;
         this.order = Order.FOLLOW;
     }
