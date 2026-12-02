@@ -33,9 +33,15 @@ public final class PaddockEscapeMonitor {
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
 
-        PaddockSavedData data = PaddockSavedData.get(level);
         long now = level.getGameTime();
+        // We only need to schedule sensors twice per second. A ten-slot wheel
+        // still gives every camera one scan per five seconds without rebuilding
+        // the saved camera list on every single game tick.
+        if (now % 10L != 0L) return;
+
+        PaddockSavedData data = PaddockSavedData.get(level);
         long scanCycle = Math.floorDiv(now, SCAN_INTERVAL_TICKS);
+        long scanSlot = Math.floorDiv(now, 10L);
         if (now % SCAN_INTERVAL_TICKS == 0) {
             pruneOldEntries(ACTIVE_ALERTS, now);
             pruneOldEntries(LAST_OUTSIDE_SCAN, scanCycle * SCAN_INTERVAL_TICKS);
@@ -43,10 +49,10 @@ public final class PaddockEscapeMonitor {
         }
 
         for (BlockPos cameraPos : data.getCameras()) {
-            // Hash each camera into a different five-second slot so large camera
-            // networks do not all issue their entity queries on the same tick.
-            if (Math.floorMod(now, SCAN_INTERVAL_TICKS)
-                    != Math.floorMod(cameraPos.asLong(), (long) SCAN_INTERVAL_TICKS)) continue;
+            // Hash each camera into one of ten half-second slots. A camera
+            // still scans every five seconds, but queries are spread out.
+            if (Math.floorMod(scanSlot, 10L)
+                    != Math.floorMod(cameraPos.asLong(), 10L)) continue;
             if (!level.hasChunkAt(cameraPos)) continue;
             if (!level.getBlockState(cameraPos).is(ModBlocks.SECURITY_CAMERA.get())) {
                 data.unregisterCamera(cameraPos);
