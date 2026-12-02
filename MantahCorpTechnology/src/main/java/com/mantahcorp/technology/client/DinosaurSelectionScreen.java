@@ -32,7 +32,8 @@ public final class DinosaurSelectionScreen extends Screen {
             var player = this.minecraft.player;
             this.targets.addAll(player.level().getEntitiesOfClass(LivingEntity.class,
                     player.getBoundingBox().inflate(80.0D),
-                    target -> target.isAlive() && JurassicRebornBridge.isDinosaur(target)));
+                    target -> target.isAlive() && player.distanceToSqr(target) <= 80.0D * 80.0D
+                            && JurassicRebornBridge.isDinosaur(target)));
             this.targets.sort(Comparator.comparingDouble(player::distanceToSqr));
         }
 
