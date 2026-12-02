@@ -1,6 +1,6 @@
 name: Build Mantah Corp Mod
 # Keep the repair branch CI active for tablet and security-network integration.
-# Rebuild trigger refreshed 2026-12-02. Rescan rebuild fix included.
+# Rebuild trigger refreshed 2026-12-02. Responsive security UI and station fixes included.
 
 on:
   push:
