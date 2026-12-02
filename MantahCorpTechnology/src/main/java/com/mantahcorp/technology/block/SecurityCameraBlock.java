@@ -4,7 +4,7 @@ import com.mantahcorp.technology.client.SecurityCameraScreen;
 import com.mantahcorp.technology.data.PaddockSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Rotation;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
