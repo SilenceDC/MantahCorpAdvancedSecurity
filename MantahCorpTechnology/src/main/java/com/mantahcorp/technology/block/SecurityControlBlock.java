@@ -33,6 +33,14 @@ public final class SecurityControlBlock extends Block {
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide() && !newState.is(this)
+                && level instanceof net.minecraft.server.level.ServerLevel serverLevel)
+            PaddockSavedData.get(serverLevel).unregisterSecurityNode(pos);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
     private static BlockPos findNearbyMonitor(Level level, BlockPos control) {
         BlockPos best = null;
         double bestDistance = 64.01D;

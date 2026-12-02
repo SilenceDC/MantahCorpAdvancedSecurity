@@ -44,6 +44,14 @@ public final class EmergencyControlBlock extends Block {
     }
 
     @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide() && !newState.is(this)
+                && level instanceof ServerLevel serverLevel)
+            PaddockSavedData.get(serverLevel).unregisterSecurityNode(pos);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                              Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel serverLevel) {
