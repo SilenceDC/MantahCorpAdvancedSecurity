@@ -3,7 +3,7 @@
 Minecraft 1.21.1, NeoForge 21.1.267, Java 21, GeckoLib 4.9.5.
 Baseline: `main` @ `c10632bd793ebb084855bb5f0d290661e97ad620`. Work branch: `Dome-Branch` (the only branch used for Climate Dome work; `main` is never modified).
 
-**Status of this document:** design for review. This commit is documentation only: no Java code, assets, textures, models or existing functionality were changed. Nothing below is Implemented, Compiled, Tested in-game or Confirmed working. Where a statement relies on knowledge that could not be verified against the actual build, it is marked *(to verify)*.
+**Status of this document:** design for review. Commits to this branch so far are documentation only: no Java code, assets, textures, models or existing functionality were changed. Nothing below is Implemented, Compiled, Tested in-game or Confirmed working. Where a statement relies on knowledge that could not be verified against the actual build, it is marked *(to verify)*.
 
 ## 0. Changes made to Draft 2 in this revision
 
@@ -12,11 +12,14 @@ Draft 2 is preserved in full. These are the only edits, made to apply the owner'
 | # | Change | Where |
 |---|--------|-------|
 | 1 | Work branch is `Dome-Branch`. `feature/climate-domes` is not used. The "branch does not exist / no write access" statements are removed (the owner resolved the GitHub 403 and created the branch). | Header, section 2 |
-| 2 | Old Security Monitor, Control Station (keyboard) and Security Camera features are to be **removed**, not just hidden. Only minimal legacy compatibility is kept, and only where genuinely needed so existing worlds do not break. This replaces the Draft 2 "hide from creative tab" approach. | Sections 2, 3.1, 4, 13, 15 |
-| 3 | New section 3.1 describes the legacy removal work and its open questions (it needs its own audit and approval; nothing is removed by this document). | Section 3.1 |
+| 2 | Old Security Monitor, Control Station and Security Camera features are to be **removed**, not just hidden. This replaces the Draft 2 "hide from creative tab" approach. | Sections 2, 3.1, 4, 13, 15 |
+| 3 | Phase numbering fixed. Draft 2 mixed "phase 0" and "phase 1" for housekeeping. Housekeeping is now phase 0, the sky prototype is phase 1 (the gate), and later phases shift accordingly. | Sections 12, 13, 14 |
 | 4 | CI trigger facts corrected against the actual `build.yml` (pull requests run the build; pushes to `Dome-Branch` alone do not). | Section 3.2 |
-| 5 | Phase numbering fixed. Draft 2 mixed "phase 0" and "phase 1" for housekeeping. Housekeeping is now phase 0, the sky prototype is phase 1 (the gate), and later phases shift accordingly. | Sections 12, 13, 14 |
-| 6 | Construction budget, one-dome-first, no global weather/time changes, performance rules, no unverified compatibility claims and cosmetic-by-default effects are restated as explicit decisions (they were already in Draft 2). | Section 2 |
+| 5 | Construction budget, one-dome-first, no global weather/time changes, performance rules, no unverified compatibility claims and cosmetic-by-default effects are restated as explicit decisions. | Section 2 |
+| 6 | **Owner decisions recorded (revision 2):** removing the camera system and camera-based escape detection is accepted provided the dome has its own independent escape detection; leftover monitors, control stations and cameras in existing worlds become air on load, with no placeholder blocks; the migration must not crash or corrupt chunks. | Sections 2, 3.1, 9 |
+| 7 | Section 3.1 replaced: the legacy-removal dependency audit is now complete for the Java sources and resources listed there, with findings, a migration design and an implementation plan. Nothing has been removed or implemented. | Section 3.1 |
+| 8 | Correction: the three legacy items are currently listed in the creative tab (`ModItems`), not hidden. | Section 3.1 |
+| 9 | `onRemove` signature note: the existing `SecurityCameraBlock` already overrides `onRemove(BlockState, Level, BlockPos, BlockState, boolean)` in this project's source, so the signature is present for this target. Runtime behaviour for explosions and pistons is still to be tested. | Section 8 |
 
 ## 1. Status vocabulary
 
@@ -34,8 +37,8 @@ The development sandbox has no network and no Minecraft client, so "Compiled" is
 ## 2. Decisions taken as given
 
 - Branch from `main`; develop only on `Dome-Branch`. Do not use or create `feature/climate-domes`. Do not modify `main`. Do not merge the PR without the owner's approval.
-- **Legacy security features (Security Monitor, Control Station/keyboard, Security Camera):** the owner has asked for these to be removed. They are not to be merely hidden while keeping their old functionality. Only minimal legacy compatibility is retained, and only where genuinely necessary to avoid breaking existing worlds (see section 3.1). Nothing new is built on them, and none of their functions return. No new feature depends on them: dome observation, escape detection and the tablet all use the dome system.
-- BRADs, drones, tracking, collars, radar and the Command Tablet keep working and are not redesigned. BRAD and drone behaviour is not modified by this feature.
+- **Legacy security features (Security Monitor, Control Station, Security Camera):** removed, not hidden. Removing the Security Camera system and its camera-based escape detection is accepted, provided the dome system implements its own independent dinosaur escape detection. Leftover blocks of these types in existing worlds turn into air when the world loads, with no inert placeholder blocks left behind, and the migration must not crash a world or corrupt chunks. No new feature depends on the old camera system: dome observation, escape detection and the tablet all use the dome system (section 3.1, section 9).
+- Existing dinosaur tracking, collars, BRADs, drones, radar/tracking map and Command Tablet functionality remain completely unaffected. BRAD and drone behaviour is not modified by this feature.
 - **Global weather and time are never modified.** Climate exists only inside the dome. Outside and above the dome the sky, global weather, time and biome stay vanilla.
 - **Cosmetic by default.** The first release is cosmetic: sky, fog, clouds, weather and ambience. Climate effects on players and dinosaurs have no gameplay effect by default.
 - **One fully functional dome first**, with an architecture (data keyed by id) that can be extended to multiple domes later.
@@ -45,10 +48,11 @@ The development sandbox has no network and no Minecraft client, so "Compiled" is
 - **Localized sky prototype is a strict development gate.** No dome generation (or other later-phase code) begins until the interior/exterior climate transition has been demonstrated in-game.
 - Observation display is an optional dome feature, not a return of the old monitors.
 - 3D model work comes after the climate system is stable and does not delay it.
+- The removal of unrelated working systems is out of scope. Changes stay isolated.
 
 ## 3. Audit findings that shape the design
 
-Read in full during the audit: CommandTabletScreen, CommandTabletItem, ModCommands, ModBlocks, ModItems, MantahCorpTechnology, ClientRegistration, PaddockSavedData, PaddockEscapeMonitor, TrackingScreen, TrackingTagItem, JurassicRebornBridge, BradEntity, CaptureDroneEntity, build.gradle, neoforge.mods.toml, build.yml, validate_project.py. Not read (not relevant to domes): DinosaurSelectionScreen, ContainmentControllerItem, PaddockPerimeterToolItem, the BRAD and drone model/renderer classes, assets. Those get read before the later model phase.
+Read in full during the audit: CommandTabletScreen, CommandTabletItem, ModCommands, ModBlocks, ModItems, MantahCorpTechnology, ClientRegistration, PaddockSavedData, PaddockEscapeMonitor, TrackingScreen, TrackingTagItem, JurassicRebornBridge, BradEntity, CaptureDroneEntity, build.gradle, neoforge.mods.toml, build.yml, validate_project.py. Additionally read for the legacy-removal audit (section 3.1): the four block classes, SecurityCameraScreen, SecurityMonitorScreen, ControlStationScreen, ContainmentControllerItem, PaddockPerimeterToolItem, BradBeaconItem, DinosaurSelectionScreen, ModEntityEvents, `en_us.json`, and the repository's block/item models, blockstates, loot tables and several recipes.
 
 ### Tablet and commands
 
@@ -68,36 +72,101 @@ Read in full during the audit: CommandTabletScreen, CommandTabletItem, ModComman
 
 ### Existing systems the dome must not disturb
 
-- `PaddockEscapeMonitor` runs every 100 ticks per registered Security Camera block and needs those blocks as sensors. This interacts directly with the legacy removal decision (section 3.1). The dome supplies its own escape detection (section 9) so new setups do not need cameras.
+- `PaddockEscapeMonitor` runs every 100 ticks per registered Security Camera block and needs those blocks as sensors. It is part of the legacy removal (section 3.1). The dome supplies its own escape detection (section 9) with no dependency on it.
 - `CaptureDroneEntity` moves captured dinosaurs with `setPos` after `noCollision` checks; BRAD navigation uses ground pathfinding with a low hitbox. Dome shell, entrances and airlocks must leave passable, collision-free openings or these systems stall at the door.
 - BRAD and drone entities do their work server-side; the dome adds no per-tick work to them and does not touch their classes.
 
-### 3.1 Legacy security feature removal (new, owner decision)
+### 3.1 Legacy security feature removal: audit, migration design and plan
 
-**Requirement:** remove the old Security Monitor, Control Station/keyboard and Security Camera features. Do not simply hide the items while keeping the old behaviour. Keep only minimal legacy compatibility where genuinely necessary so existing worlds do not break.
+**Owner decisions (recorded):**
 
-**What this document does:** nothing is removed here. This is a plan and a list of open questions. Removal is a separate phase-0 work item that needs its own targeted audit and the owner's approval before any code changes.
+1. Removing the Security Camera system and its camera-based escape detection is accepted, provided the Climate Dome system implements its own independent dinosaur escape detection.
+2. Dinosaur tracking, collars, BRADs, drones and the tablet must remain completely unaffected.
+3. The dome architecture must not introduce any dependency on the old camera system.
+4. Leftover Security Monitor, Control Station and Security Camera blocks turn into **air** when an existing world loads. No inert placeholder blocks.
+5. The migration must be handled safely: existing worlds keep loading with no crashes or corrupted chunks.
+6. The dependency audit is completed before any removal code is written; unrelated working systems are not removed or rewritten; changes stay isolated and are tested carefully.
 
-**Proposed approach (to verify during the audit):**
+**Terminology assumption.** The code contains no "keyboard" block. The closest match is the Security Control Station (`security_control_station`, item name "Mantah Corp Drone Control Station"), which opens a mouse-operated drone control grid linked to a monitor. This design treats "keyboard" as that block. Confirmation requested (open question 2).
 
-- Remove the functional behaviour: screens/GUIs, interaction logic, command hooks, tablet entries and other code paths that make these features do anything.
-- Where an already-registered block, item or block entity must stay registered so old worlds and inventories load without errors, keep it as an inert legacy stub: no GUI, no behaviour, no creative-tab entry, no recipe, no new functionality built around it. Whether stubs are needed at all, and for which registry entries, is decided by the audit, not assumed.
-- Do not delete saved data or registrations without a written migration plan. Saved data that references removed features is handled so loading never crashes (ignored or migrated), and the plan is reviewed before it is implemented.
-- Language keys, textures and `validate_project.py` checks are updated so the validator matches what remains.
+**Scope: what is removed**
 
-**Open questions for the owner (answers needed before phase 0 removal code):**
+| Item | Where it lives |
+|------|----------------|
+| Blocks and items `security_monitor`, `security_control_station`, `security_camera` | `ModBlocks`, `ModItems` (registrations and creative-tab entries; the three items are currently visible in the tab, not hidden) |
+| Block classes | `SecurityMonitorBlock`, `SecurityControlBlock`, `SecurityCameraBlock` |
+| Screens | `SecurityMonitorScreen`, `ControlStationScreen`, `SecurityCameraScreen` |
+| Camera-based escape alerts | `PaddockEscapeMonitor` (whole class) |
+| Camera registry | `PaddockSavedData`: `cameras` set, `registerCamera`, `unregisterCamera`, `getCameras`, `findPaddockForCamera`, and the `cameras` entries in `load` and `save` |
+| Resources | blockstates, block models and item models for the three blocks; loot table and recipe for `security_camera`; six language keys |
+| Validator | `validate_project.py` currently requires the `security_camera` block and item language keys |
 
-1. `PaddockEscapeMonitor` depends on Security Camera blocks as sensors. If cameras are removed, camera-based paddock escape alerts stop working in existing worlds. Is that acceptable, with dome-native escape detection (section 9) as the replacement for domes only? Or should paddock alerts get a different sensor, or stay as legacy until a separate decision?
-2. Should legacy stubs convert to air/nothing on load (cleanest, but world-visible loss) or remain as inert blocks (safer for existing builds)?
-3. Which existing tablet functionality, if any, currently depends on the monitor/control-station/camera code? The audit will list this; any such functionality is preserved by re-pointing it, not removed.
+**Not removed (outside the owner's list):** the Park Emergency Control Panel (`emergency_control_panel`, independent redstone lockdown block), the BRAD charging dock, and the Paddock Perimeter Tool and its saved paddock polygons (see open question 1).
+
+**Dependency audit findings**
+
+| System | Finding |
+|--------|---------|
+| `BradEntity` | Uses `ModBlocks.BRAD_DOCK` only. No reference to the monitor, control station, camera, `PaddockSavedData` or `PaddockEscapeMonitor`. No dependency. |
+| `CaptureDroneEntity` | No `ModBlocks` or security references. No dependency. |
+| Command Tablet (`CommandTabletItem`, `CommandTabletScreen`) | The item uses only `ModBlocks.BRAD_DOCK`. The screen only opens `TrackingScreen` and `DinosaurSelectionScreen` and sends `/mctech` commands. No monitor, control station or camera references. No dependency. |
+| `ModCommands` | No references to the removed classes. The commands `recalldrones` and `dronegoto`, which the Control Station screen also sends, are used by the tablet and **stay**. |
+| Tracking and collars (`TrackingScreen`, `TrackingTagItem`) | Use only the name marker and `JurassicRebornBridge`. No dependency. The code has no separate radar class; the radar/tracking map is `TrackingScreen`. |
+| `ContainmentControllerItem`, `DinosaurSelectionScreen`, `BradBeaconItem` | No references to removed classes or blocks. |
+| `ClientRegistration`, `MantahCorpTechnology`, `ModEntityEvents` | `ClientRegistration` registers only the BRAD and drone renderers; none reference removed classes. The `MantahCorpTechnology` constructor registers the blocks/items registries only, with no block entity registrations. |
+| Control Station functions | Its two actions, "recall all drones" and "send squads to a position", are already available on the tablet ("Recall drones", "Move drones to aimed block"). Removing it loses no unique capability. |
+| Security Monitor | Read-only telemetry of BRADs and drones in range. It writes nothing. |
+| Security Camera | `SecurityCameraScreen` is read-only. The camera registry in `PaddockSavedData` is read and written only by the camera block, `PaddockEscapeMonitor` and the paddock lookup used by the monitor. |
+| Block entities and block states | No `BlockEntity` classes or registrations exist for the removed blocks, and they have no block-state properties. No block-entity migration is needed. |
+| Recipes | Of the removed content only `security_camera` has a recipe. The recipes read (command tablet, BRAD dock, emergency panel, perimeter tool) use vanilla ingredients only. Recipes for the beacon, controller and tracking tag have not been opened yet. |
+| Textures and models | The only mod-owned block texture is `brad_dock.png`, used by the retained dock. The retained emergency panel model uses a vanilla texture. No texture is shared with the removed blocks. |
+| CI | `build.yml` runs `validate_project.py`, which requires the `security_camera` language keys, so the validator must change in the same commit as the language file or CI fails. |
+| **Paddock Perimeter Tool (logical dependency found)** | `PaddockSavedData` paddock polygons are written only by this tool and read only by the camera escape monitor. After removal the tool would define boundaries nothing reads, and its activation message tells the player that security cameras can detect escapes. This is not touched by the removal. Decision requested (open question 1). |
+
+**Audit status.** Complete for all Java sources under `com.mantahcorp.technology`. Not yet read: `README.md`, `CHANGELOG.md`, `BUILD_STATUS.md`, `TEST_CHECKLIST.md` (they will need wording updates), the nested `MantahCorpTechnology/.github` directory, the three recipes named above, and the three removed blocks' own blockstate and model files (they are deleted, not depended on). These are checked when the removal change is prepared. `JurassicRebornBridge` was read in the earlier audit, not re-read for this one.
+
+**Persistent data that mentions the removed features**
+
+1. Chunk block palettes containing `mantahcorptech:security_monitor`, `security_control_station` or `security_camera`.
+2. Item stacks of those three items: player inventories, chests, ender chests, item frames and dropped items.
+3. The `mantahcorp_paddock_security` saved data: a `cameras` list of positions.
+4. Nothing else: no block entities, and BRAD/drone data contain only a dock position (the dock is retained).
+
+**Migration design: blocks become air, no placeholders**
+
+- **Preferred, "unregister" (Option A).** Remove the three block and item registrations and all their resources, so nothing of them remains in the game. Minecraft and NeoForge are expected to read unknown block ids in chunk data as air and unknown item stacks as empty, with warnings in the log. **This behaviour is expected but not verified for this NeoForge version.** The legacy-world test (case 10) is the proof; until it passes, nothing is called safe or working.
+- **Fallback only if the test fails or a registry warning blocks world loading, "self-erasing shim" (Option B).** Keep the three registrations for one release with no tab entry, recipe, GUI or behaviour, and add a server-side chunk-load hook that replaces any of them with air. To stay cheap it checks each chunk section's palette first and scans blocks only in sections that contain a legacy state, and replaces without neighbour updates or drops. Registrations are removed in the following release. This would keep registry entries for one release, so it is used only if Option A fails and only with the owner's approval.
+- **Saved data.** `PaddockSavedData.load` ignores the legacy `cameras` key and `save` stops writing it. The paddock polygons are untouched. This loss is permanent once a world is saved, so the owner backs up any world before testing, and rollback is "revert the change and restore the backup".
+- **Rule:** Option A first, test, and Option B only on a recorded failure.
+
+**Implementation plan (not started; waits for the owner's approval of this plan)**
+
+Isolated, separately revertible commits on `Dome-Branch`, none touching BRAD, drone, tablet, tracking or collar code:
+
+- **R1.** Delete `PaddockEscapeMonitor`; remove the camera registry from `PaddockSavedData` (ignoring the legacy key on load).
+- **R2.** Remove the three block classes, three screens, three item registrations, three block registrations and their tab entries from `ModBlocks` and `ModItems`.
+- **R3.** Remove the matching blockstates, block models, item models, `security_camera` loot table and recipe, and the six language keys; update `validate_project.py` in the same commit.
+- **R4.** Update `README.md`, `CHANGELOG.md`, `BUILD_STATUS.md` and `TEST_CHECKLIST.md` after reading them.
+
+Files that must not change in this work: `BradEntity`, `CaptureDroneEntity`, `ModEntities`, `ModEntityEvents`, `ModCommands`, `CommandTabletItem`, `CommandTabletScreen`, `TrackingScreen`, `TrackingTagItem`, `ContainmentControllerItem`, `DinosaurSelectionScreen`, `BradBeaconItem`, `ClientRegistration`, `MantahCorpTechnology`, `JurassicRebornBridge`, the BRAD dock and emergency panel blocks and their resources.
+
+After R1 to R3, CI can reach "Compiled" at best. "Tested in-game" requires the owner to run case 10.
+
+**Sequencing consequence.** Once the removal ships, no automatic escape alerts exist anywhere until dome-native detection ships (section 9, phase 4), and afterwards alerts cover dome interiors only. Existing paddocks outside domes get none unless a later decision adds it. The owner accepted this. Open question 3 offers delaying the camera removal until dome detection ships.
+
+**Open questions**
+
+1. The Paddock Perimeter Tool and saved paddock polygons lose their only consumer. Default: leave them untouched for now and fix the tool's wording later. Alternatives: remove them, or repurpose them. Which?
+2. Confirm that "keyboard" means the Security Control Station block.
+3. Default: remove the camera system in phase 0 as planned, accepting the gap until dome detection ships. Alternative: delay the removal until dome detection is ready.
 
 ### 3.2 Build and CI (verified against the repository)
 
 - NeoGradle userdev 7.1.38, Gradle 9.2.1, Java 21, GeckoLib 4.9.5 from the Modrinth maven.
 - `MantahCorpTechnology.java` on `main` still calls `GeckoLib.initialize()`. The CI workflow runs `sed -i '/GeckoLib/d'` on that file before building, which deletes **every line containing "GeckoLib"** in that file, then fails if `GeckoLib.initialize` remains. A local build of the raw source therefore differs from CI. The CI step is left as-is and mirrored locally. Rule for this project: do not add new lines containing "GeckoLib" to `MantahCorpTechnology.java`, because CI would delete them. Fixing the underlying issue properly is a separate decision for the owner.
 - **Workflow triggers (`.github/workflows/build.yml`):** `pull_request` runs when changed paths include `MantahCorpTechnology/**` or the workflow file. `push` runs only for `main` and three older named branches (`security-stations-and-performance`, `lightweight-park-security-systems`, `paddock-escape-alerts-release`), also path-filtered. `workflow_dispatch` is enabled. So `Dome-Branch` gets CI builds through its draft PR (and by manual dispatch), but a plain push to `Dome-Branch` with no open PR does not trigger a build. The workflow is not edited without the owner's approval.
-- The workflow builds `mantahcorptech-0.1.0-alpha1.jar` and uploads it as an artifact (30-day retention). Because the version string is fixed, every build produces the same file name. Reports must therefore cite the CI run and commit SHA for a JAR, never the file name alone, so an old JAR cannot be mistaken for a new one.
-- `validate_project.py` checks lang keys, texture references and bone names. It is extended for new content.
+- The workflow validates resources with `validate_project.py` and then builds `mantahcorptech-0.1.0-alpha1.jar`, uploaded as an artifact (30-day retention). Because the version string is fixed, every build produces the same file name. Reports therefore cite the CI run and commit SHA for a JAR, never the file name alone, so an old JAR cannot be mistaken for a new one.
+- `validate_project.py` checks lang keys, texture references and bone names. It is extended for new content and updated for the legacy removal.
 - `BUILD_STATUS.md` says an in-game launch was never completed. That may be stale, but it means no in-game test of the existing mod is on record, so a baseline in-game check is needed before attributing any bug to new code.
 
 ## 4. Architecture
@@ -113,11 +182,11 @@ New packages, none touching existing classes except the listed registration poin
 - `client.observation`: holographic panels.
 - `client.ClimateControlScreen`: tablet screen.
 
-Existing files that change (small): `ModBlocks`, `ModItems` (add dome items; legacy security removal per section 3.1, replacing the earlier "hide three items" plan), `MantahCorpTechnology` (register new registries and payloads), `ModCommands` (new dome branch), `CommandTabletScreen` (header tabs), `ClientRegistration`, `en_us.json`, `validate_project.py`. The legacy-removal work additionally touches the legacy security classes identified by its own audit (section 3.1).
+Existing files that change (small): `ModBlocks`, `ModItems` (add dome items; remove the three legacy items and blocks per section 3.1), `MantahCorpTechnology` (register new registries and payloads), `ModCommands` (new dome branch), `CommandTabletScreen` (header tabs), `ClientRegistration`, `en_us.json`, `validate_project.py`. The legacy removal additionally touches the classes and resources listed in section 3.1.
 
 ## 5. Data model and persistence
 
-Per-dimension `DomeSavedData`, id `mantahcorp_climate_domes`, with a `dataVersion` integer for later migrations. Per dome:
+Per-dimension `DomeSavedData`, id `mantahcorp_climate_domes`, with a `dataVersion` integer for later migrations. It is independent of `PaddockSavedData`. Per dome:
 
 - `id` (UUID), `name`, `owner` (UUID), `centre` (base-centre BlockPos), `radius`, `height`.
 - `status`: PLANNED | BUILDING | PAUSED | READY | FAILED.
@@ -181,7 +250,7 @@ Design rules that follow: no direct GL calls; no custom core GLSL shaders; custo
 
 **Why native.** No known NeoForge 1.21.1 mod generates climate-dome shells, and general-purpose builders (WorldEdit-style) would add a heavy dependency without helping with preview, rollback or integrity.
 
-**Custom blocks, because integrity needs them.** To report dome integrity without scanning the world, the shell uses mod blocks that notify the dome manager when removed (`onRemove` in 1.21.1 *(to verify)*), which also covers explosions and pistons. Planned blocks: structural frame (reinforced metal look), dome panel (translucent glass look), foundation ring, airlock frame. Textures are generated procedurally and checked by `validate_project.py`; visual quality can only be judged by the owner in-game.
+**Custom blocks, because integrity needs them.** To report dome integrity without scanning the world, the shell uses mod blocks that notify the dome manager when removed through `onRemove`, which is expected to also cover explosions and pistons *(to verify in-game)*. The existing `SecurityCameraBlock` already overrides `onRemove(BlockState, Level, BlockPos, BlockState, boolean)` in this project's source, so the signature is present for this target; the existing camera block is itself being removed, and the dome shell does not reuse it. Planned blocks: structural frame (reinforced metal look), dome panel (translucent glass look), foundation ring, airlock frame. Textures are generated procedurally and checked by `validate_project.py`; visual quality can only be judged by the owner in-game.
 
 **Algorithm.** A `DomeBuildPlan` enumerates shell positions from the shape function (no big list in memory), tags each as panel, rib, foundation or entrance, and a `BuildJob` places a fixed number of blocks per tick in chunk-column order. **The default is 50 to 100 blocks per tick** (configurable, with a hard cap), measured and tuned in testing before any increase. At that rate the bare shell takes roughly 3 to 6 seconds at radius 32 and 13 to 26 seconds at radius 64, with ribs and foundation adding some. If a needed chunk is not loaded, the job pauses and resumes rather than force-loading chunks.
 
@@ -199,11 +268,11 @@ Design rules that follow: no direct GL calls; no custom core GLSL shaders; custo
 
 **Entrances and airlocks.** Default two entrances, each a vestibule with two door sets. Openings are at least 3 wide by 4 tall so BRADs and drone-transported dinosaurs can pass. Doors open on entity proximity using scheduled ticks (event-driven, nothing polls while idle) and have no collision when open. The climate blend ramps across the vestibule, so the airlock is the transition zone. Functional doors are the riskiest geometry item; the fallback is open vestibules for the first release, with doors added once pathing is verified in-game.
 
-## 9. Dinosaur observation mode
+## 9. Dinosaur observation mode and dome escape detection
 
 **Data (all real):** health and max health from the synced entity; name or collar name from the custom name; species, growth stage, age and sleeping state from the Jurassic Reborn bridge, shown as "unavailable" if the reflective call returns nothing; tracking state from the collar marker. The ID code is derived from the entity UUID (for example `MC-A3F9C2`): stable, real, not simulated. Injury is a flag computed from real health (below a threshold, or a sudden drop seen client-side). Nothing is invented.
 
-**Escape warnings:** server-side, every 100 ticks (matching the existing monitor's cadence), only for domes with observation or alerts enabled: one entity query over the dome volume plus a margin; any dinosaur that was inside and is now outside raises an alert. This is separate from the camera-based paddock alerts and does not need camera blocks (see section 3.1 for the fate of the camera-based alerts).
+**Escape detection (independent of the old camera system).** Server-side, every 100 ticks, only for domes with observation or alerts enabled: one entity query over the dome volume plus a margin; any dinosaur that was inside and is now outside raises an alert. It reads and writes only `DomeSavedData` and the dome geometry. It does **not** reference the Security Camera, Security Monitor or Control Station registrations, `PaddockEscapeMonitor`, the camera registry in `PaddockSavedData` or paddock polygons, and it must keep working after those are removed (section 3.1). The dome detection starts as dome-interior only; it is not a general park perimeter system.
 
 **Rendering:** for each dinosaur inside the dome, compute where the line from the dome centre to the animal meets the inner shell, and draw a holographic panel there, facing inward, with a leader line and a reticle on the animal, using vanilla font and render types. Caps: nearest 12 animals, data refresh about 5 times a second, drawn only when `w > 0.5` and observation is on. The panels are drawn in the world; the glass blocks themselves are untouched, so with observation off the dome is a plain transparent enclosure. Overlap is resolved with a simple vertical spacing pass. Readability at long range and overlap are open tuning items. This does not revive the old monitors.
 
@@ -243,9 +312,14 @@ Core cases:
 5. Generate, cancel at 50 percent, confirm rollback restores terrain; kill the server mid-build, restart, confirm resumable or reversible.
 6. Break shell blocks by hand, with an explosion and with pistons: pistons cannot move them, the integrity count drops, and repair restores them, including with more than 4,096 positions missing.
 7. BRAD patrol and follow through an entrance; drone squad transports a dinosaur through an entrance.
-8. Observation on and off; values match the actual entity (for example hit a dinosaur and watch HP change).
+8. Observation on and off; values match the actual entity (for example hit a dinosaur and watch HP change). Dome escape alert fires when a dinosaur leaves the dome, with no camera blocks anywhere in the world.
 9. Frame times with 4 BRADs, 8 drones and the dome active, compared with the same scene outside the dome.
-10. Legacy removal (phase 0): an existing world containing old monitor/control-station/camera blocks and items loads without errors or crashes, and the removed features no longer function. BRADs, drones, tracking, collars, radar and the Command Tablet behave as in the baseline.
+10. **Legacy-world migration (phase 0).** Using a backed-up test world saved with the current `main` build that contains Security Monitors, Control Stations and Security Cameras:
+    - in chunks that are loaded and in chunks that are far away and loaded only later;
+    - with the three items in a player inventory, a chest, an ender chest, an item frame and as a dropped item;
+    - with a camera registered inside an active paddock.
+
+    After loading with the new build: the world loads without a crash or a blocking prompt; the removed blocks are air; relogging, a server restart and flying through all affected chunks produce no crash and no corrupted chunks; the log is checked and any new errors are recorded as they appear; a second save and reload behave the same; BRAD follow/patrol/dock, drone squads, collars, the tracking map and the tablet behave as in the baseline; the Emergency Control Panel and the BRAD dock still work. Result recorded with one of the four status labels.
 
 A results template is provided so each case ends with one of the four status labels.
 
@@ -253,11 +327,11 @@ A results template is provided so each case ends with one of the four status lab
 
 **Gate after phase 1.** No climate-engine, generation, observation or tablet code is written until the sky prototype passes three checks on the owner's real setup, recorded in-game: (a) the interior sky, fog and clouds visibly differ from the outside; (b) the exterior, including directly above the dome, is identical to vanilla; (c) walking in and out blends smoothly in both directions. If a check fails, the next step is a redesign of the hook, not more features.
 
-0. **Housekeeping.** Documentation commit and draft PR (this commit). Legacy security-feature removal per section 3.1, after its own audit and the owner's approval. Extend `validate_project.py`. Baseline in-game check on the real setup. Exit: CI green, baseline recorded, legacy-world load test (case 10) passed.
+0. **Housekeeping.** Documentation commits and draft PR. Legacy security-feature removal per section 3.1 (R1 to R4), only after the owner approves the plan. Baseline in-game check on the real setup. Exit: CI green, baseline recorded, legacy-world migration test (case 10) passed and recorded.
 1. **Sky prototype (the gate).** A debug command applies a hardcoded climate to a virtual dome (no blocks), tests each hook input separately, and includes the debug overlay. Exit: checks (a), (b) and (c) above pass in-game on the real setup. This is a validation build, not a release.
 2. **Climate engine.** Presets, settings, transitions, precipitation, clouds, lightning, sound, sync payloads, persistence. Cosmetic only. Exit: test cases 1 to 4.
 3. **Generation.** Blocks, plan, job at 50 to 100 blocks per tick, chunk journal, terrain policy, preview, repair, entrances. Exit: test cases 5 to 7.
-4. **Observation.** Exit: test case 8.
+4. **Observation and dome escape detection.** Exit: test case 8.
 5. **Tablet.** Climate screen and commands with permissions. Exit: controls verified in multiplayer.
 6. **Stabilise.** Performance pass, compatibility matrix, documented shader limits. Exit: test case 9 and the matrix recorded.
 7. **Models (later, separate plan).** Inspect existing models first, previews before integration, rollback copies kept, BRAD stays beige/cream and grey, no BRAD-X styling.
@@ -270,9 +344,10 @@ Each phase is a separate, reviewable set of commits. The owner approves before m
 |------|-----|------------|
 | Sky hooks conflict with other sky mods or do not expose an input | Per-dimension hooks; some inputs have no event | Prototype each input, decorator design, mixin fallback, per-hook config switch |
 | Shader packs or VulkanMod ignore or break Layer B | Packs replace programs; VulkanMod rejects raw GL | Layer A first, vanilla-API-only drawing, documented limits, no claims until tested |
+| Legacy removal corrupts or crashes existing worlds | Unregistered block ids in chunk data and item stacks; behaviour for this NeoForge version is not yet verified | Backed-up test world, case 10, Option A first with Option B fallback, isolated commits, no claims until tested |
+| Existing paddocks lose escape alerts when cameras go | The camera monitor is the only escape detector; dome detection arrives later and covers domes only | Owner accepted; sequencing option in section 3.1 |
 | Vanilla draws no rain under the dome *(to verify)* | Heightmap check | Own precipitation renderer already in plan |
 | Airlock doors block BRAD, drones or dinosaurs | Pathing and `noCollision` checks | Wide, collision-free openings; open vestibule fallback |
-| Legacy removal breaks existing worlds or the camera-based escape alerts | Old blocks, block entities and `PaddockEscapeMonitor` depend on each other | Dedicated audit, inert legacy stubs only where needed, migration plan, owner approval, world-load test (case 10) |
 | Jurassic Reborn data unavailable client-side | Reflection, no compile dependency | Show "unavailable", never invent values |
 | No in-game test of the current mod on record | Stale or absent baseline | Baseline run in phase 0 |
 | CI file name is identical across builds | Fixed version string | Report the CI run and commit SHA with every JAR |
@@ -282,12 +357,12 @@ Each phase is a separate, reviewable set of commits. The owner approves before m
 
 1. Domes: one fully working dome per dimension at first; the data model is keyed by id so more can be enabled later.
 2. Permissions: operators create, generate, cancel and delete; the owner controls climate and observation.
-3. Escape alerts: dome-native detection for all new setups. Fate of the camera-based paddock alerts depends on the legacy-removal decision (section 3.1, open question 1).
+3. Escape alerts: the camera-based system is removed (accepted); dome-native detection is independent of it and covers domes only.
 4. Shell blocks: custom blocks, tested for player damage, explosions and pistons.
 5. GeckoLib line: left as is; the CI `sed` step is mirrored.
 6. Entity effects: cosmetic only by default.
 7. Dimensions: Overworld only.
 8. Construction budget: 50 to 100 blocks per tick to start.
-9. Legacy security features: remove, keep only minimal legacy compatibility if genuinely needed.
+9. Legacy security features: removed; leftover blocks become air on world load; no placeholder blocks; safe migration verified by case 10 before it is called working.
 10. Resolved: GitHub connector write access (Contents and Pull requests) was granted by the owner and `Dome-Branch` was created from `main` @ `c10632b`.
-11. Open: legacy-removal questions in section 3.1 (camera-based alerts, stub vs. convert-on-load, tablet dependencies). Answers needed before any removal code is written.
+11. Open: section 3.1 questions (Paddock Perimeter Tool and polygons, meaning of "keyboard", sequencing of the camera removal). Defaults apply if unanswered, and nothing is removed until the owner approves the plan.
