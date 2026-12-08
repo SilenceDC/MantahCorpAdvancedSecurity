@@ -84,8 +84,6 @@ expected_lang_keys = [
     "entity.mantahcorptech.brad_x",
     "entity.mantahcorptech.capture_drone",
     "item.mantahcorptech.dinosaur_tracking_tag",
-    "block.mantahcorptech.security_camera",
-    "item.mantahcorptech.security_camera",
     "block.mantahcorptech.emergency_control_panel",
     "item.mantahcorptech.emergency_control_panel",
     "item.mantahcorptech.paddock_perimeter_tool",
@@ -93,6 +91,16 @@ expected_lang_keys = [
 for key in expected_lang_keys:
     if key not in lang:
         errors.append(f"Missing localization key: {key}")
+
+# The Security Monitor, Control Station and Security Camera features were removed.
+# Guard against any of their resources or registrations coming back by accident.
+legacy_ids = ("security_monitor", "security_control_station", "security_camera")
+for path in RES.rglob("*"):
+    if path.is_file() and any(legacy in path.name for legacy in legacy_ids):
+        errors.append(f"Removed legacy resource still present: {path.relative_to(ROOT)}")
+for key in lang:
+    if any(legacy in key for legacy in legacy_ids):
+        errors.append(f"Removed legacy localization key still present: {key}")
 
 # Verify the version-pinned mod metadata has no unknown placeholders.
 toml_path = RES / "META-INF/neoforge.mods.toml"
@@ -121,6 +129,8 @@ for path in (ROOT / "src/main/java").rglob("*.java"):
         errors.append(f"Private navigation field access remains in {path.relative_to(ROOT)}")
     if "com.geckolib." in source:
         errors.append(f"Unexpected GeckoLib package prefix in {path.relative_to(ROOT)}")
+    if "ModBlocks.SECURITY_" in source or "ModItems.SECURITY_" in source or "PaddockEscapeMonitor" in source:
+        errors.append(f"Reference to a removed legacy security feature in {path.relative_to(ROOT)}")
 
 if errors:
     print("STATIC VALIDATION FAILED")
@@ -128,4 +138,4 @@ if errors:
         print(f" - {error}")
     sys.exit(1)
 
-print(f"Static validation passed: {len(json_files)} JSON resources, model/animation bone references, textures, language keys, metadata placeholders and source entrypoints checked.")
+print(f"Static validation passed: {len(json_files)} JSON resources, model/animation bone references, textures, language keys, legacy-removal guard, metadata placeholders and source entrypoints checked.")
