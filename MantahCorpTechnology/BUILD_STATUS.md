@@ -14,3 +14,14 @@ A compiled mod JAR and an in-game launch test have **not** been completed. The a
 The `build.ps1` and `build.sh` scripts now prefer a system Gradle 9.2.1 if present, otherwise download that version. The GitHub Actions workflow in `.github/workflows/build.yml` builds the project and uploads the resulting JAR as an Actions artifact on pushes to `main`, pull requests, or manual dispatch. This workflow has not yet been run in this environment.
 
 Do not upload this source ZIP to Modrinth as a mod file. Upload only `dist/mantahcorptech-0.1.0-alpha1.jar` after a successful Gradle build and in-game smoke test.
+
+## Legacy security feature removal (Dome-Branch)
+
+Status of the removal of the Security Monitor, Drone Control Station and Security Camera features and the camera-based escape alerts:
+
+- **Implemented:** code, resources, language keys and validator changes are pushed to `Dome-Branch`.
+- **Compiled:** not yet confirmed by a CI build of the final commit.
+- **Tested in-game:** no.
+- **Confirmed working:** no. The legacy-world migration test in `TEST_CHECKLIST.md` has not been run, so it is not known whether old blocks and items disappear cleanly on this NeoForge version.
+
+The design and audit are in `CLIMATE_DOME_DESIGN.md`, section 3.1.
