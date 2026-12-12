@@ -31,6 +31,10 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.BRAD_DOCK.get(), new Item.Properties()));
     public static final Supplier<Item> PADDOCK_PERIMETER_TOOL = ITEMS.register("paddock_perimeter_tool",
             () -> new PaddockPerimeterToolItem(new Item.Properties().stacksTo(1)));
+    public static final Supplier<Item> DOME_PANEL_ITEM = ITEMS.register("dome_panel",
+            () -> new BlockItem(ModBlocks.DOME_PANEL.get(), new Item.Properties()));
+    public static final Supplier<Item> DOME_FRAME_ITEM = ITEMS.register("dome_frame",
+            () -> new BlockItem(ModBlocks.DOME_FRAME.get(), new Item.Properties()));
 
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
@@ -44,6 +48,8 @@ public final class ModItems {
                         output.accept(CONTAINMENT_CONTROLLER.get());
                         output.accept(BRAD_DOCK_ITEM.get());
                         output.accept(PADDOCK_PERIMETER_TOOL.get());
+                        output.accept(DOME_PANEL_ITEM.get());
+                        output.accept(DOME_FRAME_ITEM.get());
                     })
                     .build());
 

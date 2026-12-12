@@ -25,5 +25,24 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .lightLevel(state -> 5)));
 
+    /** Translucent glass-like dome panel. Drops nothing; a dome is repaired with /mctech dome resume. */
+    public static final Supplier<Block> DOME_PANEL = BLOCKS.register("dome_panel",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(3.0F, 12.0F)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()
+                    .isValidSpawn((state, level, pos, type) -> false)
+                    .isRedstoneConductor((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .isViewBlocking((state, level, pos) -> false)));
+
+    /** Metal frame for the dome's base ring and ribs. Drops nothing. */
+    public static final Supplier<Block> DOME_FRAME = BLOCKS.register("dome_frame",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(4.0F, 12.0F)
+                    .sound(SoundType.METAL)));
+
     private ModBlocks() {}
 }

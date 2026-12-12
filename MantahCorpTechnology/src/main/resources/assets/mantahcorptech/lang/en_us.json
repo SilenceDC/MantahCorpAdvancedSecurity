@@ -9,5 +9,9 @@
   "item.mantahcorptech.dinosaur_tracking_tag": "Dinosaur Tracking Collar",
   "block.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
   "item.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
-  "item.mantahcorptech.paddock_perimeter_tool": "Paddock Perimeter Tool"
+  "item.mantahcorptech.paddock_perimeter_tool": "Paddock Perimeter Tool",
+  "block.mantahcorptech.dome_panel": "Climate Dome Panel",
+  "item.mantahcorptech.dome_panel": "Climate Dome Panel",
+  "block.mantahcorptech.dome_frame": "Climate Dome Frame",
+  "item.mantahcorptech.dome_frame": "Climate Dome Frame"
 }
