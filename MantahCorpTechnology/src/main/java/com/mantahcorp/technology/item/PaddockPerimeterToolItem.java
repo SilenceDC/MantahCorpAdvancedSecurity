@@ -17,6 +17,9 @@ import net.minecraft.world.level.Level;
 /**
  * Marks polygon corners around a paddock. Rename the tool in an anvil to give
  * the boundary its paddock name.
+ *
+ * Camera-based escape detection has been removed, so a saved boundary does not
+ * currently trigger any alert. The boundaries are kept for possible future use.
  */
 public final class PaddockPerimeterToolItem extends Item {
     public PaddockPerimeterToolItem(Properties properties) {
@@ -49,7 +52,7 @@ public final class PaddockPerimeterToolItem extends Item {
         if (data.addCorner(name, corner)) {
             player.sendSystemMessage(Component.literal("MANTAH CORP: " + name + " corner marked at "
                     + corner.getX() + ", " + corner.getY() + ", " + corner.getZ()
-                    + ". Mark at least 3 corners, then right-click the air to activate the boundary."));
+                    + ". Mark at least 3 corners, then right-click the air to save the boundary."));
         } else {
             player.sendSystemMessage(Component.literal("MANTAH CORP: Corner not added. A perimeter supports up to 16 unique corners."));
         }
@@ -67,10 +70,11 @@ public final class PaddockPerimeterToolItem extends Item {
                         + (removed > 0 ? " perimeter (" + removed + " corners)." : " perimeter.")));
             } else if (PaddockSavedData.get(serverLevel).finalizePaddock(name)) {
                 player.sendSystemMessage(Component.literal("MANTAH CORP: " + name
-                        + " perimeter ACTIVE. Security cameras on or near its boundary can now detect escapes."));
+                        + " perimeter saved. Camera-based escape detection has been removed, so this boundary"
+                        + " does not currently trigger escape alerts."));
             } else {
                 player.sendSystemMessage(Component.literal("MANTAH CORP: " + name
-                        + " needs at least 3 marked corners before activation."));
+                        + " needs at least 3 marked corners before the boundary can be saved."));
             }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

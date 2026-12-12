@@ -10,20 +10,28 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
-/** World-persistent paddock polygons and registered security-camera positions. */
+/**
+ * World-persistent paddock polygons.
+ *
+ * Older versions also stored the positions of Security Camera blocks under the
+ * "cameras" key. The Security Camera feature has been removed, so nothing reads
+ * that list any more. It is kept here as opaque, unread data and written back
+ * unchanged, so no saved information is discarded and an older build that still
+ * understands it can read it again.
+ */
 public final class PaddockSavedData extends SavedData {
     private static final String DATA_ID = "mantahcorp_paddock_security";
+    private static final String LEGACY_CAMERAS_KEY = "cameras";
     private static final Factory<PaddockSavedData> FACTORY =
             new Factory<>(PaddockSavedData::new, PaddockSavedData::load, null);
 
     private final Map<String, Paddock> paddocks = new LinkedHashMap<>();
-    private final Set<BlockPos> cameras = new LinkedHashSet<>();
+    /** Legacy camera positions. Preserved verbatim, never interpreted. */
+    private ListTag legacyCameras = new ListTag();
 
     public static PaddockSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
@@ -62,35 +70,6 @@ public final class PaddockSavedData extends SavedData {
         return paddocks.values().stream().filter(Paddock::active).toList();
     }
 
-    public Paddock findPaddockForCamera(BlockPos cameraPos) {
-        List<Paddock> active = getActivePaddocks();
-        for (Paddock paddock : active) {
-            if (paddock.contains(cameraPos)) return paddock;
-        }
-        Paddock best = null;
-        double bestDistance = 24.0D * 24.0D;
-        for (Paddock paddock : active) {
-            double distance = paddock.distanceToBoundarySqr(cameraPos);
-            if (distance <= bestDistance) {
-                best = paddock;
-                bestDistance = distance;
-            }
-        }
-        return best;
-    }
-
-    public void registerCamera(BlockPos pos) {
-        if (cameras.add(pos.immutable())) setDirty();
-    }
-
-    public void unregisterCamera(BlockPos pos) {
-        if (cameras.remove(pos)) setDirty();
-    }
-
-    public List<BlockPos> getCameras() {
-        return cameras.stream().map(BlockPos::immutable).toList();
-    }
-
     private static String key(String name) {
         return cleanName(name).toLowerCase(Locale.ROOT);
     }
@@ -117,11 +96,8 @@ public final class PaddockSavedData extends SavedData {
                 data.paddocks.put(key(name), new Paddock(name, corners, entry.getBoolean("active")));
             }
         }
-        ListTag cameraTags = tag.getList("cameras", Tag.TAG_COMPOUND);
-        for (int i = 0; i < cameraTags.size(); i++) {
-            CompoundTag camera = cameraTags.getCompound(i);
-            data.cameras.add(new BlockPos(camera.getInt("x"), camera.getInt("y"), camera.getInt("z")));
-        }
+        // Keep legacy Security Camera positions untouched. They are not used for anything.
+        data.legacyCameras = tag.getList(LEGACY_CAMERAS_KEY, Tag.TAG_COMPOUND).copy();
         return data;
     }
 
@@ -145,15 +121,9 @@ public final class PaddockSavedData extends SavedData {
         }
         tag.put("paddocks", paddockTags);
 
-        ListTag cameraTags = new ListTag();
-        for (BlockPos pos : cameras) {
-            CompoundTag camera = new CompoundTag();
-            camera.putInt("x", pos.getX());
-            camera.putInt("y", pos.getY());
-            camera.putInt("z", pos.getZ());
-            cameraTags.add(camera);
+        if (!legacyCameras.isEmpty()) {
+            tag.put(LEGACY_CAMERAS_KEY, legacyCameras.copy());
         }
-        tag.put("cameras", cameraTags);
         return tag;
     }
 
