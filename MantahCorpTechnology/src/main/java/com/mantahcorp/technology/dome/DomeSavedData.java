@@ -1,5 +1,7 @@
 package com.mantahcorp.technology.dome;
 
+import com.mantahcorp.technology.dome.climate.ClimatePreset;
+import com.mantahcorp.technology.dome.climate.WeatherMode;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -15,10 +17,12 @@ import java.util.UUID;
  * Per-dimension record of the climate domes that exist. Kept in its own file so it can never
  * affect the paddock data. Domes are stored in a list keyed by id, so allowing more than one
  * later needs no data migration (the first release allows one).
+ *
+ * Older saves have no climate fields; they load with the defaults (tropical, clear, active).
  */
 public final class DomeSavedData extends SavedData {
     private static final String DATA_ID = "mantahcorp_climate_domes";
-    private static final int DATA_VERSION = 1;
+    private static final int DATA_VERSION = 2;
     private static final Factory<DomeSavedData> FACTORY =
             new Factory<>(DomeSavedData::new, DomeSavedData::load, null);
 
@@ -37,6 +41,11 @@ public final class DomeSavedData extends SavedData {
         public int placed;
         public int existing;
         public int skipped;
+        /** Who built the dome. May control its climate. Null for domes saved before owners were recorded. */
+        public UUID owner;
+        public String preset = ClimatePreset.TROPICAL.id;
+        public String weather = WeatherMode.CLEAR.id;
+        public boolean active = true;
 
         public Record(UUID id, int x, int y, int z, int radius, int height, String status) {
             this.id = id;
@@ -46,6 +55,16 @@ public final class DomeSavedData extends SavedData {
             this.radius = radius;
             this.height = height;
             this.status = status;
+        }
+
+        public ClimatePreset presetEnum() {
+            ClimatePreset value = ClimatePreset.byName(preset);
+            return value == null ? ClimatePreset.TROPICAL : value;
+        }
+
+        public WeatherMode weatherEnum() {
+            WeatherMode value = WeatherMode.byName(weather);
+            return value == null ? WeatherMode.CLEAR : value;
         }
     }
 
@@ -59,8 +78,9 @@ public final class DomeSavedData extends SavedData {
         return domes;
     }
 
-    public Record add(int x, int y, int z, int radius, int height) {
+    public Record add(int x, int y, int z, int radius, int height, UUID owner) {
         Record record = new Record(UUID.randomUUID(), x, y, z, radius, height, STATUS_BUILDING);
+        record.owner = owner;
         domes.add(record);
         setDirty();
         return record;
@@ -99,6 +119,18 @@ public final class DomeSavedData extends SavedData {
             record.placed = entry.getInt("placed");
             record.existing = entry.getInt("existing");
             record.skipped = entry.getInt("skipped");
+            if (entry.hasUUID("owner")) {
+                record.owner = entry.getUUID("owner");
+            }
+            if (entry.contains("preset")) {
+                record.preset = entry.getString("preset");
+            }
+            if (entry.contains("weather")) {
+                record.weather = entry.getString("weather");
+            }
+            if (entry.contains("active")) {
+                record.active = entry.getBoolean("active");
+            }
             data.domes.add(record);
         }
         return data;
@@ -120,6 +152,12 @@ public final class DomeSavedData extends SavedData {
             entry.putInt("placed", record.placed);
             entry.putInt("existing", record.existing);
             entry.putInt("skipped", record.skipped);
+            if (record.owner != null) {
+                entry.putUUID("owner", record.owner);
+            }
+            entry.putString("preset", record.preset);
+            entry.putString("weather", record.weather);
+            entry.putBoolean("active", record.active);
             list.add(entry);
         }
         tag.put("domes", list);

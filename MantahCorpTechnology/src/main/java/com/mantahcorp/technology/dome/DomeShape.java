@@ -43,6 +43,17 @@ public record DomeShape(double cx, double cy, double cz, double radius, double h
         return y >= cy && normalisedDistance(x, y, z) < 1.0;
     }
 
+    /** Height of the inside of the roof above the given column, or NaN if the column is outside the dome. */
+    public double ceilingAt(double x, double z) {
+        double dx = (x - cx) / ri();
+        double dz = (z - cz) / ri();
+        double rr = dx * dx + dz * dz;
+        if (rr >= 1.0) {
+            return Double.NaN;
+        }
+        return cy + hi() * Math.sqrt(1.0 - rr);
+    }
+
     /**
      * Geometric blend target in [0, 1]. Exactly 0 outside the dome, above it, and below its base.
      * Rises smoothly to 1 about {@link #RAMP_BLOCKS} blocks inside the shell.

@@ -2,6 +2,7 @@ package com.mantahcorp.technology.dome.build;
 
 import com.mantahcorp.technology.MantahCorpTechnology;
 import com.mantahcorp.technology.dome.DomeSavedData;
+import com.mantahcorp.technology.network.DomeNetwork;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -73,8 +74,10 @@ public final class DomeManager {
                 message = "Dome shell finished: " + finished.placed() + " blocks placed, "
                         + finished.existing() + " already there, " + finished.treesRemoved() + " trees removed ("
                         + finished.treeBlocksRemoved() + " blocks), " + finished.skipped()
-                        + " positions blocked by terrain or other blocks (these are gaps in the shell).";
+                        + " positions blocked by terrain or other blocks (these are gaps in the shell). "
+                        + "The dome's climate is now active; use the MC Command Tablet (DOME CLIMATE) to change it.";
             }
+            DomeNetwork.broadcast(level);
         } else {
             message = "Dome job finished.";
         }
