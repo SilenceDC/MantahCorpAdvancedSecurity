@@ -33,6 +33,9 @@ import java.util.Map;
  * streaks using vanilla's own rain and snow textures. Vanilla only draws precipitation under open
  * sky, so under a dome it draws none; this fills that gap. It only draws inside a dome whose climate
  * is on, only under the dome's roof, and nothing at all otherwise. It never changes the world's weather.
+ *
+ * It steps aside when the experimental Particle Rain mode is on (/domedebug input particlerain on),
+ * so the two never draw rain on top of each other.
  */
 @EventBusSubscriber(modid = MantahCorpTechnology.MOD_ID, value = Dist.CLIENT)
 public final class DomePrecipitationRenderer {
@@ -56,7 +59,7 @@ public final class DomePrecipitationRenderer {
         }
         ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
         double weight = ClientDomeState.climateWeight();
-        if (dome == null || weight < 0.3 || !ClientDomeState.enabled("particles")) {
+        if (dome == null || weight < 0.3 || !ClientDomeState.enabled("particles") || ClientDomeState.enabled("particlerain")) {
             return;
         }
         double rain = ClientDomeState.rainNow();

@@ -28,9 +28,12 @@ import java.util.UUID;
  *   /domedebug off | status
  *   /domedebug climate <name>            tropical, rainforest, desert, arctic
  *   /domedebug weather <name>            clear, rain, storm
- *   /domedebug input <name> <on|off>     sky, clouds, rain, fog_color, fog_range, particles
+ *   /domedebug input <name> <on|off>     sky, clouds, rain, fog_color, fog_range, particles, particlerain
  *   /domeobserve                         add the dinosaur you are looking at (up to 3)
  *   /domeobserve clear
+ *
+ * "particlerain" is an experimental mode, off by default: it makes the game report rain inside the dome
+ * so the Particle Rain mod can draw the weather, and switches this mod's own rain and snow off.
  */
 @EventBusSubscriber(modid = MantahCorpTechnology.MOD_ID, value = Dist.CLIENT)
 public final class DomeDebugCommand {
@@ -41,12 +44,12 @@ public final class DomeDebugCommand {
         event.getDispatcher().register(Commands.literal("domedebug")
                 .then(Commands.literal("here")
                         .executes(context -> here(32, 24))
-                        .then(Commands.argument("radius", IntegerArgumentType.integer(12, 96))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(12, 128))
                                 .executes(context -> {
                                     int radius = IntegerArgumentType.getInteger(context, "radius");
                                     return here(radius, Math.min(24, radius));
                                 })
-                                .then(Commands.argument("height", IntegerArgumentType.integer(8, 96))
+                                .then(Commands.argument("height", IntegerArgumentType.integer(8, 128))
                                         .executes(context -> here(
                                                 IntegerArgumentType.getInteger(context, "radius"),
                                                 IntegerArgumentType.getInteger(context, "height"))))))
@@ -79,9 +82,9 @@ public final class DomeDebugCommand {
                                     String name = StringArgumentType.getString(context, "name");
                                     boolean enabled = BoolArgumentType.getBool(context, "enabled");
                                     switch (name) {
-                                        case "sky", "clouds", "rain", "fog_color", "fog_range", "particles" -> ClientDomeState.setEnabled(name, enabled);
+                                        case "sky", "clouds", "rain", "fog_color", "fog_range", "particles", "particlerain" -> ClientDomeState.setEnabled(name, enabled);
                                         default -> {
-                                            say("Unknown input. Available: sky, clouds, rain, fog_color, fog_range, particles");
+                                            say("Unknown input. Available: sky, clouds, rain, fog_color, fog_range, particles, particlerain");
                                             return 0;
                                         }
                                     }
