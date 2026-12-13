@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.mantahcorp.technology.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientLevelMixin",
+    "LevelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
