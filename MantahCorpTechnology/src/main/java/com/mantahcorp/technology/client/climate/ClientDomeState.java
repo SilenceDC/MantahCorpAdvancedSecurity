@@ -29,8 +29,16 @@ public final class ClientDomeState {
 
     private static List<ClientDome> synced = List.of();
     private static ClientDome virtual;
+    /**
+     * Inputs that are switched off. "particlerain" starts switched off: it is an experimental mode that
+     * lets the Particle Rain mod draw the weather inside domes instead of this mod's own renderer.
+     */
     private static final Set<String> disabled = new HashSet<>();
     private static int syncVersion;
+
+    static {
+        disabled.add("particlerain");
+    }
 
     private static ClientDome current;
     private static double smoothed;

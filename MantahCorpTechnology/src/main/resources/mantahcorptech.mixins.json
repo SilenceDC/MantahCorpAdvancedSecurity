@@ -4,7 +4,8 @@
   "package": "com.mantahcorp.technology.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ClientLevelMixin"
+    "ClientLevelMixin",
+    "LevelMixin"
   ],
   "injectors": {
     "defaultRequire": 0
