@@ -81,8 +81,8 @@ public record DomeShape(double cx, double cy, double cz, double radius, double h
      * Classifies a block offset (dx, dy, dz) from the base centre block. The shell is every block
      * that is outside the interior ellipsoid (radius-1, height-1) but inside the outer ellipsoid
      * (radius, height), so it is one to two blocks thick and has no straight-line gaps.
-     * Frame blocks are the base ring and the ribs (the two axes and the two diagonals);
-     * everything else is panel.
+     * Only the base ring is frame (visible metal, marking where the dome stands); every other shell
+     * block is panel, which is invisible so the inside looks like open sky.
      */
     public static int shellKind(int dx, int dy, int dz, int radius, int height) {
         if (dy < 0 || dy > height) {
@@ -98,7 +98,7 @@ public record DomeShape(double cx, double cy, double cz, double radius, double h
         if (outer > 1.0) {
             return KIND_NONE;
         }
-        if (dy == 0 || dx == 0 || dz == 0 || Math.abs(dx) == Math.abs(dz)) {
+        if (dy == 0) {
             return KIND_FRAME;
         }
         return KIND_PANEL;
