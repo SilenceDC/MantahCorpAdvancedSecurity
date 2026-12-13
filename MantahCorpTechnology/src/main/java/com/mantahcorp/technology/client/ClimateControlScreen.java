@@ -1,0 +1,182 @@
+package com.mantahcorp.technology.client;
+
+import com.mantahcorp.technology.client.climate.ClientDomeState;
+import com.mantahcorp.technology.client.climate.DomeObservation;
+import com.mantahcorp.technology.dome.climate.ClimatePreset;
+import com.mantahcorp.technology.dome.climate.WeatherMode;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/**
+ * Dome climate and observation controls, opened from the MC Command Tablet. Climate, weather and the
+ * on/off switch send the server commands /mctech dome climate|weather|active (allowed for the player
+ * who built the dome and for operators). Choosing dinosaurs to watch is client-only.
+ */
+public final class ClimateControlScreen extends Screen {
+    private static final int MAX_W = 400;
+    private static final int MAX_H = 280;
+    private final Screen parent;
+    private int panelW;
+    private int panelH;
+    private int left;
+    private int top;
+    private int builtVersion = -1;
+    private int hintY;
+    private int climateLabelY;
+    private int weatherLabelY;
+    private int observeLabelY;
+    private String notice = "";
+
+    public ClimateControlScreen(Screen parent) {
+        super(Component.literal("Dome Climate Control"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        this.panelW = Math.min(MAX_W, this.width - 8);
+        this.panelH = Math.min(MAX_H, this.height - 8);
+        this.left = (this.width - panelW) / 2;
+        this.top = (this.height - panelH) / 2;
+        this.builtVersion = ClientDomeState.syncVersion();
+
+        addRenderableWidget(Button.builder(Component.literal("\u00d7"), b -> onClose())
+                .bounds(left + panelW - 25, top + 7, 18, 18).build());
+
+        ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
+        int y = top + 62;
+        if (dome != null && dome.ready()) {
+            climateLabelY = y - 12;
+            int x = left + 10;
+            for (ClimatePreset preset : ClimatePreset.values()) {
+                String label = (dome.preset() == preset ? "\u00bb " : "") + capitalise(preset.id);
+                x = flow(x, y, label, () -> run("dome climate " + preset.id));
+            }
+            y += 34;
+            weatherLabelY = y - 12;
+            x = left + 10;
+            for (WeatherMode mode : WeatherMode.values()) {
+                String label = (dome.weather() == mode ? "\u00bb " : "") + capitalise(mode.id);
+                x = flow(x, y, label, () -> run("dome weather " + mode.id));
+            }
+            final boolean nowActive = dome.active();
+            flow(x + 12, y, "Dome climate: " + (nowActive ? "ON" : "OFF"), () -> run("dome active " + !nowActive));
+            y += 34;
+        } else {
+            climateLabelY = -100;
+            weatherLabelY = -100;
+            hintY = y;
+            y += 34;
+        }
+
+        observeLabelY = y;
+        y += 12;
+        int bottomY = top + panelH - 28;
+        if (dome != null && this.minecraft != null && this.minecraft.level != null && this.minecraft.player != null) {
+            Vec3 here = this.minecraft.player.position();
+            List<LivingEntity> candidates = DomeObservation.candidates(this.minecraft.level, dome.shape(), here);
+            int rows = Math.max(0, Math.min(6, (bottomY - 4 - y) / 21));
+            for (int i = 0; i < Math.min(rows, candidates.size()); i++) {
+                LivingEntity entity = candidates.get(i);
+                final int id = entity.getId();
+                boolean picked = DomeObservation.isSelected(id);
+                int distance = (int) Math.round(entity.position().distanceTo(here));
+                String label = (picked ? "[x] " : "[  ] ") + DomeObservation.displayName(entity) + "   " + distance + " m";
+                addRenderableWidget(Button.builder(Component.literal(label), b -> {
+                    if (!DomeObservation.toggle(id)) {
+                        notice = "You can watch up to " + DomeObservation.MAX + " dinosaurs. Untick one first.";
+                    } else {
+                        notice = "";
+                    }
+                    rebuild();
+                }).bounds(left + 10, y + i * 21, panelW - 20, 19).build());
+            }
+        }
+
+        int bx = left + 10;
+        bx = flow(bx, bottomY, "Clear selection", () -> {
+            DomeObservation.clear();
+            notice = "";
+            rebuild();
+        });
+        flow(bx, bottomY, "Back", this::onClose);
+    }
+
+    private int flow(int x, int y, String label, Runnable action) {
+        int width = this.font.width(label) + 14;
+        addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
+                .bounds(x, y, width, 20).build());
+        return x + width + 4;
+    }
+
+    private static String capitalise(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private void rebuild() {
+        clearWidgets();
+        init();
+    }
+
+    private void run(String command) {
+        if (this.minecraft != null && this.minecraft.player != null) {
+            this.minecraft.player.connection.sendCommand("mctech " + command);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (ClientDomeState.syncVersion() != builtVersion) {
+            rebuild();
+        }
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(parent);
+        }
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, this.width, this.height, 0xAA000000);
+        graphics.fill(left, top, left + panelW, top + panelH, 0xF2101820);
+        graphics.fill(left, top, left + panelW, top + 30, 0xFF203746);
+        graphics.drawString(this.font, "MANTAH CORP  //  DOME CLIMATE CONTROL", left + 12, top + 11, 0xFFE7F4FA, false);
+
+        ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
+        if (dome == null) {
+            graphics.drawString(this.font, "No dome has been built in this dimension.", left + 10, top + 36, 0xFFFFC56E, false);
+            graphics.drawString(this.font, "An operator can build one with /mctech dome build.", left + 10, top + 48, 0xFFB8C6CE, false);
+        } else {
+            String status = dome.ready() ? "READY" : "BUILDING";
+            graphics.drawString(this.font, "Dome radius " + (int) dome.shape().radius() + ", height " + (int) dome.shape().height()
+                    + "   Status: " + status, left + 10, top + 36, 0xFFE7F4FA, false);
+            if (dome.ready()) {
+                graphics.drawString(this.font, "Climate and weather apply only inside the dome.", left + 10, top + 48, 0xFFB8C6CE, false);
+            } else {
+                graphics.drawString(this.font, "Controls unlock when the dome is finished.", left + 10, top + 48, 0xFFFFC56E, false);
+            }
+        }
+        if (climateLabelY > 0) {
+            graphics.drawString(this.font, "CLIMATE", left + 10, climateLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "WEATHER (inside the dome only)", left + 10, weatherLabelY, 0xFF8FD3E8, false);
+        }
+        graphics.drawString(this.font, "WATCH ON THE DOME SKY (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
+                + "): tick up to three dinosaurs inside the dome", left + 10, observeLabelY, 0xFF8FD3E8, false);
+        if (!notice.isEmpty()) {
+            graphics.drawString(this.font, notice, left + 160, top + panelH - 22, 0xFFFFC56E, false);
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}
