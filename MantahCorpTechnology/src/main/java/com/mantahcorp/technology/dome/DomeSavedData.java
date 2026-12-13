@@ -23,6 +23,7 @@ import java.util.UUID;
 public final class DomeSavedData extends SavedData {
     private static final String DATA_ID = "mantahcorp_climate_domes";
     private static final int DATA_VERSION = 2;
+    private static final int MAX_SIZE = 128;
     private static final Factory<DomeSavedData> FACTORY =
             new Factory<>(DomeSavedData::new, DomeSavedData::load, null);
 
@@ -112,7 +113,7 @@ public final class DomeSavedData extends SavedData {
             if (!entry.hasUUID("id")) {
                 continue;
             }
-            int radius = Math.max(12, Math.min(64, entry.getInt("radius")));
+            int radius = Math.max(12, Math.min(MAX_SIZE, entry.getInt("radius")));
             int height = Math.max(8, Math.min(radius, entry.getInt("height")));
             Record record = new Record(entry.getUUID("id"), entry.getInt("x"), entry.getInt("y"), entry.getInt("z"),
                     radius, height, entry.getString("status"));

@@ -15,10 +15,10 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Draws up to three chosen dinosaurs on the dome sky: a panel pinned where the line from the dome
- * centre to the animal meets the inner shell, with the animal's name, health and stamina, and a
- * reticle and leader line to the animal. It is drawn on screen from the real entity data (nothing is
- * invented), only while the player is inside the dome, and costs nothing when nothing is selected.
+ * Draws up to three chosen dinosaurs on the dome sky: a panel pinned high on the inside of the dome in
+ * the direction of the animal, with its name, health and stamina, plus a reticle and leader line to the
+ * animal itself. It is drawn from the real entity data (nothing is invented), only while the player is
+ * inside the dome, and costs nothing when nothing is selected.
  *
  * Health is the real health of the entity. Stamina is shown only if Jurassic Reborn exposes it;
  * otherwise the panel says it is not available.
@@ -58,12 +58,14 @@ public final class ObservationHud {
             Vec3 animal = living.position().add(0.0, living.getBbHeight() * 0.5, 0.0);
             Vec3 base = new Vec3(shape.cx(), shape.cy(), shape.cz());
             Vec3 direction = animal.subtract(base);
-            double distance = shape.normalisedDistance(animal.x, animal.y, animal.z);
-            if (distance < 0.05) {
+            double horizontal = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
+            if (horizontal < 0.5) {
                 direction = new Vec3(0.0, 1.0, 0.0);
-                distance = 0.05;
+                horizontal = 0.0;
             }
-            Vec3 shellDirection = new Vec3(direction.x, Math.max(direction.y, 2.0), direction.z);
+            // Lift the anchor so the panel hangs up in the sky, not down at the horizon.
+            double lift = Math.max(direction.y, horizontal * 0.6 + 6.0);
+            Vec3 shellDirection = new Vec3(direction.x, lift, direction.z);
             double shellDistance = Math.max(0.05, shape.normalisedDistance(base.x + shellDirection.x, base.y + shellDirection.y, base.z + shellDirection.z));
             Vec3 anchor = base.add(shellDirection.scale(0.94 / shellDistance));
 
