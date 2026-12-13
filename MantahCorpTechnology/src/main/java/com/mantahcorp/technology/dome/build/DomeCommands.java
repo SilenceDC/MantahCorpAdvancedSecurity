@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * existing /mctech commands are not touched.
  *
  * Operators (permission level 2):
- *   /mctech dome build [radius] [height]   build a dome shell centred on where you stand
+ *   /mctech dome build [radius] [height]   build a dome shell centred on where you stand (up to 128)
  *   /mctech dome resume                    continue or repair the dome (skips blocks already placed)
  *   /mctech dome remove                    erase the dome's own blocks and delete its record
  * Operators and the player who built the dome:
@@ -41,6 +41,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  */
 @EventBusSubscriber(modid = MantahCorpTechnology.MOD_ID)
 public final class DomeCommands {
+    public static final int MAX_SIZE = 128;
+
     private DomeCommands() {}
 
     @SubscribeEvent
@@ -50,12 +52,12 @@ public final class DomeCommands {
                         .then(Commands.literal("build")
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> build(context.getSource(), 32, 24))
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(12, 64))
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(12, MAX_SIZE))
                                         .executes(context -> {
                                             int radius = IntegerArgumentType.getInteger(context, "radius");
                                             return build(context.getSource(), radius, Math.min(24, radius));
                                         })
-                                        .then(Commands.argument("height", IntegerArgumentType.integer(8, 64))
+                                        .then(Commands.argument("height", IntegerArgumentType.integer(8, MAX_SIZE))
                                                 .executes(context -> build(context.getSource(),
                                                         IntegerArgumentType.getInteger(context, "radius"),
                                                         IntegerArgumentType.getInteger(context, "height"))))))
@@ -184,7 +186,8 @@ public final class DomeCommands {
                 DomeBuildJob.Mode.BUILD, record.id, player.getUUID()));
         source.sendSuccess(() -> Component.literal("Building a dome of radius " + radius + " and height " + height
                 + " around you, " + DomeBuildJob.BLOCKS_PER_TICK + " blocks per tick. Stay within the loaded area; it pauses if chunks unload. "
-                + "Air, plants, fluids and trees in the way are replaced; terrain is left alone."), true);
+                + "Air, plants, fluids and trees in the way are replaced; terrain is left alone."
+                + (radius > 64 ? " A dome this large can take a few minutes." : "")), true);
         return 1;
     }
 
