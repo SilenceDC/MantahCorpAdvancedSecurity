@@ -71,8 +71,9 @@ public final class DomeManager {
                     data.touch();
                 }
                 message = "Dome shell finished: " + finished.placed() + " blocks placed, "
-                        + finished.existing() + " already there, " + finished.skipped()
-                        + " positions blocked by existing terrain or blocks (these are gaps in the shell).";
+                        + finished.existing() + " already there, " + finished.treesRemoved() + " trees removed ("
+                        + finished.treeBlocksRemoved() + " blocks), " + finished.skipped()
+                        + " positions blocked by terrain or other blocks (these are gaps in the shell).";
             }
         } else {
             message = "Dome job finished.";
