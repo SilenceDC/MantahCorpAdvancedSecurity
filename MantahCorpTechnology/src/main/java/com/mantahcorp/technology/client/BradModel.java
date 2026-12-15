@@ -11,6 +11,6 @@ public final class BradModel extends GeoModel<BradEntity> {
     private static final ResourceLocation ANIMATION = ResourceLocation.fromNamespaceAndPath(MantahCorpTechnology.MOD_ID, "animations/brad_x.animation.json");
 
     @Override public ResourceLocation getModelResource(BradEntity animatable) { return MODEL; }
-    @Override public ResourceLocation getTextureResource(BradEntity animatable) { return TEXTURE; }
+    @Override public ResourceLocation getTextureResource(BradEntity animatable) { return ProceduralTextures.ready() ? ProceduralTextures.BRAD : TEXTURE; }
     @Override public ResourceLocation getAnimationResource(BradEntity animatable) { return ANIMATION; }
 }
