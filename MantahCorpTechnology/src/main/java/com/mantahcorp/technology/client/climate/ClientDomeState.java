@@ -22,7 +22,12 @@ import java.util.UUID;
  */
 public final class ClientDomeState {
     public record ClientDome(UUID id, DomeShape shape, ClimatePreset preset, WeatherMode weather,
-                             boolean active, boolean ready) {}
+                             boolean active, boolean ready, boolean sky) {
+        /** Convenience for the debug command: artificial sky on. */
+        public ClientDome(UUID id, DomeShape shape, ClimatePreset preset, WeatherMode weather, boolean active, boolean ready) {
+            this(id, shape, preset, weather, active, ready, true);
+        }
+    }
 
     private static final double EASE_TAU_MS = 400.0;
     private static final double WEATHER_TAU_MS = 1800.0;
@@ -30,14 +35,15 @@ public final class ClientDomeState {
     private static List<ClientDome> synced = List.of();
     private static ClientDome virtual;
     /**
-     * Inputs that are switched off. "particlerain" starts switched off: it is an experimental mode that
-     * lets the Particle Rain mod draw the weather inside domes instead of this mod's own renderer.
+     * Inputs that are switched off. "particlerain" starts switched off (experimental Particle Rain mode).
+     * "hud" starts switched off: the flat on-screen dinosaur panels are replaced by the big screen in the sky.
      */
     private static final Set<String> disabled = new HashSet<>();
     private static int syncVersion;
 
     static {
         disabled.add("particlerain");
+        disabled.add("hud");
     }
 
     private static ClientDome current;
@@ -57,7 +63,7 @@ public final class ClientDomeState {
         for (DomeSyncPayload.Entry entry : payload.domes()) {
             DomeShape shape = new DomeShape(entry.x() + 0.5, entry.y(), entry.z() + 0.5, entry.radius(), entry.height());
             list.add(new ClientDome(entry.id(), shape, ClimatePreset.byOrdinal(entry.preset()),
-                    WeatherMode.byOrdinal(entry.weather()), entry.active(), entry.ready()));
+                    WeatherMode.byOrdinal(entry.weather()), entry.active(), entry.ready(), entry.sky()));
         }
         synced = list;
         syncVersion++;
