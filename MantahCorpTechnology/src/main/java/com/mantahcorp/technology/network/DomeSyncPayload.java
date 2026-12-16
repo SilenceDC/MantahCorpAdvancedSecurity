@@ -17,7 +17,7 @@ import java.util.UUID;
  */
 public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload {
     public record Entry(UUID id, int x, int y, int z, int radius, int height,
-                        int preset, int weather, boolean active, boolean ready) {}
+                        int preset, int weather, boolean active, boolean sky, boolean ready) {}
 
     public static final Type<DomeSyncPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MantahCorpTechnology.MOD_ID, "dome_sync"));
@@ -37,6 +37,7 @@ public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload 
             buf.writeVarInt(entry.preset());
             buf.writeVarInt(entry.weather());
             buf.writeBoolean(entry.active());
+            buf.writeBoolean(entry.sky());
             buf.writeBoolean(entry.ready());
         }
     }
@@ -47,7 +48,7 @@ public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload 
         for (int i = 0; i < count; i++) {
             entries.add(new Entry(buf.readUUID(), buf.readInt(), buf.readInt(), buf.readInt(),
                     buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readBoolean(), buf.readBoolean()));
+                    buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
         }
         return new DomeSyncPayload(entries);
     }

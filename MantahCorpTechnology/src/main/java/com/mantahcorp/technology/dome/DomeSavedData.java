@@ -18,11 +18,11 @@ import java.util.UUID;
  * affect the paddock data. Domes are stored in a list keyed by id, so allowing more than one
  * later needs no data migration (the first release allows one).
  *
- * Older saves have no climate fields; they load with the defaults (tropical, clear, active).
+ * Older saves have no climate fields; they load with the defaults (tropical, clear, active, artificial sky on).
  */
 public final class DomeSavedData extends SavedData {
     private static final String DATA_ID = "mantahcorp_climate_domes";
-    private static final int DATA_VERSION = 2;
+    private static final int DATA_VERSION = 3;
     private static final int MAX_SIZE = 128;
     private static final Factory<DomeSavedData> FACTORY =
             new Factory<>(DomeSavedData::new, DomeSavedData::load, null);
@@ -47,6 +47,8 @@ public final class DomeSavedData extends SavedData {
         public String preset = ClimatePreset.TROPICAL.id;
         public String weather = WeatherMode.CLEAR.id;
         public boolean active = true;
+        /** Artificial sky: when on, the inside shows a sky with clouds and hides the outside; when off the dome is plain glass. */
+        public boolean sky = true;
 
         public Record(UUID id, int x, int y, int z, int radius, int height, String status) {
             this.id = id;
@@ -132,6 +134,9 @@ public final class DomeSavedData extends SavedData {
             if (entry.contains("active")) {
                 record.active = entry.getBoolean("active");
             }
+            if (entry.contains("sky")) {
+                record.sky = entry.getBoolean("sky");
+            }
             data.domes.add(record);
         }
         return data;
@@ -159,6 +164,7 @@ public final class DomeSavedData extends SavedData {
             entry.putString("preset", record.preset);
             entry.putString("weather", record.weather);
             entry.putBoolean("active", record.active);
+            entry.putBoolean("sky", record.sky);
             list.add(entry);
         }
         tag.put("domes", list);
