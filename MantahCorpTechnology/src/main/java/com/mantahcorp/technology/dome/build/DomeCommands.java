@@ -31,8 +31,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  *   /mctech dome remove                    erase the dome's own blocks and delete its record
  * Operators and the player who built the dome:
  *   /mctech dome climate <tropical|rainforest|desert|arctic>
- *   /mctech dome weather <clear|rain|storm>
- *   /mctech dome active <true|false>
+ *   /mctech dome weather <clear|rain|storm>   (a storm is a sandstorm in the desert and a blizzard in the arctic)
+ *   /mctech dome active <true|false>          climate and weather inside the dome on or off
+ *   /mctech dome sky <true|false>             artificial sky on (sky with clouds, glass hidden) or off (plain glass dome)
  * Anyone:
  *   /mctech dome status
  *
@@ -81,6 +82,10 @@ public final class DomeCommands {
                         .then(Commands.literal("active")
                                 .then(Commands.argument("enabled", BoolArgumentType.bool())
                                         .executes(context -> setActive(context.getSource(),
+                                                BoolArgumentType.getBool(context, "enabled")))))
+                        .then(Commands.literal("sky")
+                                .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                        .executes(context -> setSky(context.getSource(),
                                                 BoolArgumentType.getBool(context, "enabled")))))));
     }
 
@@ -156,6 +161,20 @@ public final class DomeCommands {
         return 1;
     }
 
+    private static int setSky(CommandSourceStack source, boolean enabled) {
+        DomeSavedData.Record record = controllable(source);
+        if (record == null) {
+            return 0;
+        }
+        record.sky = enabled;
+        DomeSavedData.get(source.getLevel()).touch();
+        DomeNetwork.broadcast(source.getLevel());
+        source.sendSuccess(() -> Component.literal("Artificial sky is now " + (enabled
+                ? "ON: the inside shows a sky with clouds and the glass is hidden."
+                : "OFF: the dome is a plain glass dome and you can see outside.")), true);
+        return 1;
+    }
+
     private static int build(CommandSourceStack source, int radius, int height) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
@@ -206,7 +225,7 @@ public final class DomeCommands {
             source.sendSuccess(() -> Component.literal("Dome at " + record.x + ", " + record.y + ", " + record.z
                     + " radius " + record.radius + " height " + record.height + ". Status: " + record.status + "."
                     + " Climate " + record.presetEnum().id + ", weather " + record.weatherEnum().id
-                    + ", " + (record.active ? "ON" : "OFF") + "."
+                    + ", " + (record.active ? "ON" : "OFF") + ", artificial sky " + (record.sky ? "ON" : "OFF") + "."
                     + " Placed " + record.placed + ", blocked positions " + record.skipped + "." + progress), false);
         }
         return 1;

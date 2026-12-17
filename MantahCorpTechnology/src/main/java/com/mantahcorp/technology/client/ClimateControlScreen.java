@@ -14,22 +14,23 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * Dome climate and observation controls, opened from the MC Command Tablet. Climate, weather and the
- * on/off switch send the server commands /mctech dome climate|weather|active (allowed for the player
- * who built the dome and for operators). Choosing dinosaurs to watch is client-only.
+ * Dome climate and observation controls, opened from the MC Command Tablet. Climate, weather, the
+ * climate switch and the artificial sky switch send the server commands /mctech dome climate|weather|
+ * active|sky (allowed for the player who built the dome and for operators). Choosing dinosaurs to watch
+ * on the big screen in the sky is client-only.
  */
 public final class ClimateControlScreen extends Screen {
-    private static final int MAX_W = 400;
-    private static final int MAX_H = 280;
+    private static final int MAX_W = 420;
+    private static final int MAX_H = 290;
     private final Screen parent;
     private int panelW;
     private int panelH;
     private int left;
     private int top;
     private int builtVersion = -1;
-    private int hintY;
     private int climateLabelY;
     private int weatherLabelY;
+    private int togglesLabelY;
     private int observeLabelY;
     private String notice = "";
 
@@ -58,20 +59,25 @@ public final class ClimateControlScreen extends Screen {
                 String label = (dome.preset() == preset ? "\u00bb " : "") + capitalise(preset.id);
                 x = flow(x, y, label, () -> run("dome climate " + preset.id));
             }
-            y += 34;
+            y += 32;
             weatherLabelY = y - 12;
             x = left + 10;
             for (WeatherMode mode : WeatherMode.values()) {
                 String label = (dome.weather() == mode ? "\u00bb " : "") + capitalise(mode.id);
                 x = flow(x, y, label, () -> run("dome weather " + mode.id));
             }
-            final boolean nowActive = dome.active();
-            flow(x + 12, y, "Dome climate: " + (nowActive ? "ON" : "OFF"), () -> run("dome active " + !nowActive));
-            y += 34;
+            y += 32;
+            togglesLabelY = y - 12;
+            final boolean climateOn = dome.active();
+            final boolean skyOn = dome.sky();
+            x = left + 10;
+            x = flow(x, y, "Climate: " + (climateOn ? "ON" : "OFF"), () -> run("dome active " + !climateOn));
+            flow(x, y, "Artificial sky: " + (skyOn ? "ON" : "OFF (glass)"), () -> run("dome sky " + !skyOn));
+            y += 32;
         } else {
             climateLabelY = -100;
             weatherLabelY = -100;
-            hintY = y;
+            togglesLabelY = -100;
             y += 34;
         }
 
@@ -168,9 +174,10 @@ public final class ClimateControlScreen extends Screen {
         }
         if (climateLabelY > 0) {
             graphics.drawString(this.font, "CLIMATE", left + 10, climateLabelY, 0xFF8FD3E8, false);
-            graphics.drawString(this.font, "WEATHER (inside the dome only)", left + 10, weatherLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "WEATHER  (storm = sandstorm in desert, blizzard in arctic)", left + 10, weatherLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "ARTIFICIAL SKY OFF = glass dome you can see through, ON = sky with clouds", left + 10, togglesLabelY, 0xFF8FD3E8, false);
         }
-        graphics.drawString(this.font, "WATCH ON THE DOME SKY (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
+        graphics.drawString(this.font, "BIG SCREEN IN THE SKY (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
                 + "): tick up to three dinosaurs inside the dome", left + 10, observeLabelY, 0xFF8FD3E8, false);
         if (!notice.isEmpty()) {
             graphics.drawString(this.font, notice, left + 160, top + panelH - 22, 0xFFFFC56E, false);
