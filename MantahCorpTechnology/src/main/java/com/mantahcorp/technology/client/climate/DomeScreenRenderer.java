@@ -70,7 +70,9 @@ public final class DomeScreenRenderer {
         Iterator<Integer> iterator = ids.iterator();
         while (iterator.hasNext()) {
             Entity entity = level.getEntity(iterator.next());
-            if (!(entity instanceof LivingEntity living) || !living.isAlive()) {
+            if (!(entity instanceof LivingEntity living) || !living.isAlive()
+                    || !JurassicRebornBridge.isDinosaur(living)
+                    || !dome.shape().contains(living.getX(), living.getY(), living.getZ())) {
                 iterator.remove();
                 continue;
             }
@@ -88,10 +90,11 @@ public final class DomeScreenRenderer {
     }
 
     private static void quad(VertexConsumer consumer, Matrix4f matrix, float x0, float y0, float x1, float y1, float z, int argb) {
+        // Local Y points down, so wind toward the observer on the negative Z side.
         consumer.addVertex(matrix, x0, y0, z).setColor(argb);
-        consumer.addVertex(matrix, x1, y0, z).setColor(argb);
-        consumer.addVertex(matrix, x1, y1, z).setColor(argb);
         consumer.addVertex(matrix, x0, y1, z).setColor(argb);
+        consumer.addVertex(matrix, x1, y1, z).setColor(argb);
+        consumer.addVertex(matrix, x1, y0, z).setColor(argb);
     }
 
     private static void text(Font font, String text, float x, float y, int color, Matrix4f matrix, MultiBufferSource buffers) {
@@ -117,9 +120,9 @@ public final class DomeScreenRenderer {
         double elevation = Math.toRadians(45.0);
         double azimuth = Math.toRadians(-90.0);
         Vec3 anchor = new Vec3(
-                shape.cx() + ri * 0.9 * Math.cos(elevation) * Math.cos(azimuth),
-                shape.cy() + hi * 0.9 * Math.sin(elevation),
-                shape.cz() + ri * 0.9 * Math.cos(elevation) * Math.sin(azimuth));
+                shape.cx() + ri * 0.74 * Math.cos(elevation) * Math.cos(azimuth),
+                shape.cy() + hi * 0.74 * Math.sin(elevation),
+                shape.cz() + ri * 0.74 * Math.cos(elevation) * Math.sin(azimuth));
         Vec3 focus = new Vec3(shape.cx(), shape.cy() + 2.0, shape.cz());
 
         // Panel frame: local +X right, local +Y down, local +Z away from the viewer, facing the dome centre.
@@ -132,7 +135,7 @@ public final class DomeScreenRenderer {
                 (float) forward.x, (float) forward.y, (float) forward.z, 0.0F,
                 0.0F, 0.0F, 0.0F, 1.0F);
 
-        float scale = 0.1F * (float) Mth.clamp(shape.radius() / 32.0, 1.0, 3.5);
+        float scale = (float) Math.min(ri / 310.0, hi / 245.0);
         int height = HEADER + animals.size() * ROW + 6;
 
         PoseStack poseStack = new PoseStack();
@@ -169,11 +172,11 @@ public final class DomeScreenRenderer {
                 float maxHealth = Math.max(1.0F, animal.getMaxHealth());
                 float fraction = health / maxHealth;
                 int healthColor = fraction > 0.5F ? 0xFF4CD964 : fraction > 0.25F ? 0xFFFFC107 : 0xFFFF4D4D;
-                bar(consumer, minecraft.font, matrix, buffers, x0 + 6, y + 11, WIDTH - 12,
+                bar(buffers.getBuffer(RenderType.gui()), minecraft.font, matrix, buffers, x0 + 6, y + 11, WIDTH - 12,
                         "HP " + Math.round(health) + "/" + Math.round(maxHealth), fraction, healthColor);
                 double[] stamina = JurassicRebornBridge.stamina(animal);
                 if (stamina != null) {
-                    bar(consumer, minecraft.font, matrix, buffers, x0 + 6, y + 24, WIDTH - 12,
+                    bar(buffers.getBuffer(RenderType.gui()), minecraft.font, matrix, buffers, x0 + 6, y + 24, WIDTH - 12,
                             "STA " + Math.round(stamina[0]) + "/" + Math.round(stamina[1]),
                             (float) (stamina[0] / stamina[1]), 0xFF4FC3DC);
                 } else {

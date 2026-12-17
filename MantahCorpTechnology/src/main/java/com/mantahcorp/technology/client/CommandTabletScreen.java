@@ -124,12 +124,12 @@ public final class CommandTabletScreen extends Screen {
 
         // Tools row.
         int tx = left + 10;
-        tx = flow(tx, toolsY, "Tracking map", () -> {
+        tx = flow(tx, toolsY, "Map", () -> {
             if (this.minecraft != null) this.minecraft.setScreen(new TrackingScreen());
         });
         tx = flow(tx, toolsY, "Recall drones", () -> run("recalldrones"));
-        tx = flow(tx, toolsY, "Drones to aimed block", () -> sendDronesToAimedBlock());
-        flow(tx, toolsY, "DOME CLIMATE", () -> {
+        tx = flow(tx, toolsY, "Move drones", () -> sendDronesToAimedBlock());
+        flow(tx, toolsY, "Dome climate", () -> {
             if (this.minecraft != null) this.minecraft.setScreen(new ClimateControlScreen(this));
         });
 

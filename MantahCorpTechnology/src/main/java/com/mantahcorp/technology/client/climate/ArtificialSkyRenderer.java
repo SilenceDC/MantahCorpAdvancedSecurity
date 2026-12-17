@@ -51,8 +51,10 @@ public final class ArtificialSkyRenderer {
         if (!ClientDomeState.hasAnyDome()) {
             return;
         }
+        Vec3 eye = event.getCamera().getPosition();
+        ClientDomeState.weightAt(eye);
         ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
-        if (dome == null || !dome.sky() || ClientDomeState.presenceWeight() < 0.15) {
+        if (dome == null || !dome.sky() || !dome.shape().contains(eye.x, eye.y, eye.z)) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -79,8 +81,14 @@ public final class ArtificialSkyRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float tick = event.getRenderTick() + partial;
 
-        double a = Math.max(4.0, shape.radius() - 1.0 - 1.0);
-        double b = Math.max(4.0, shape.height() - 1.0 - 1.0);
+        // Keep the eye inside the mesh even at the edge, allowing for the near clip
+        // plane and the chords between vertices. A fixed inset leaves a transparent band.
+        double ri = shape.radius() - 1;
+        double hi = shape.height() - 1;
+        double distance = shape.normalisedDistance(cam.x, cam.y, cam.z);
+        double inset = Math.max(1 - 1.0 / hi, distance + 0.16 / hi + 0.004);
+        double a = ri * inset;
+        double b = hi * inset;
         Vec3 zenith = ClimateRender.skyTarget(level, dome, partial);
         Vec3 horizon = ClimateRender.horizonTarget(level, dome, partial);
         Vec3 cloud = ClimateRender.cloudTarget(level, dome, partial);
@@ -113,6 +121,17 @@ public final class ArtificialSkyRenderer {
                     vertex(sky, shape, cam, a, b, phi1, th0, r1, g1, b1);
                 }
             }
+            // Extend the horizon below the base to mask distant valleys and openings.
+            float hr = (float) horizon.x, hg = (float) horizon.y, hb = (float) horizon.z;
+            for (int i = 0; i < SEGMENTS; i++) {
+                double t0 = 2 * Math.PI * i / SEGMENTS;
+                double t1 = 2 * Math.PI * (i + 1) / SEGMENTS;
+                vertex(sky, shape, cam, a, b, Math.PI / 2, t0, hr, hg, hb);
+                vertex(sky, shape, cam, a, b, Math.PI / 2, t1, hr, hg, hb);
+                Vec3 lower = cam.add(0, shape.height(), 0);
+                vertex(sky, shape, lower, a, b, Math.PI / 2, t1, hr, hg, hb);
+                vertex(sky, shape, lower, a, b, Math.PI / 2, t0, hr, hg, hb);
+            }
             MeshData skyMesh = sky.build();
             if (skyMesh != null) {
                 RenderSystem.disableBlend();
@@ -125,7 +144,7 @@ public final class ArtificialSkyRenderer {
 
             // 2. Minecraft clouds, tinted by the climate and weather, drifting slowly.
             BufferBuilder clouds = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            double scale = 0.97;
+            double scale = 0.998;
             float baseAlpha = (float) Math.min(1.0, 0.85 + 0.15 * rain);
             for (int r = 0; r < RINGS; r++) {
                 double phi0 = (Math.PI / 2.0) * r / RINGS;

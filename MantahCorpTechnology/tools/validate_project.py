@@ -41,6 +41,22 @@ for model_name, animation_name in [
         continue
     bones = geometries[0].get("bones", [])
     bone_names = {b.get("name") for b in bones}
+    if model_name == "brad_x.geo.json":
+        if "antenna" in bone_names or not {"eyes_red", "eyes_white", "jaw"} <= bone_names:
+            errors.append("BRAD requires independent eye sets, a movable jaw and no antenna")
+        for clip in animation.get("animations", {}).values():
+            if {"eyes_white", "eyes_red"} & clip.get("bones", {}).keys():
+                errors.append("BRAD eye visibility must be controlled by the synced firing flag")
+    for bone in bones:
+        if "parent" in bone and bone["parent"] not in bone_names:
+            errors.append(f"Missing parent for {bone['name']}")
+        for cube in bone.get("cubes", []):
+            if isinstance(cube.get("uv"), list) and len(cube.get("size", [])) == 3:
+                u, v = cube["uv"]
+                w, h, d = cube["size"]
+                atlas = geometries[0]["description"]
+                if min(u, v) < 0 or u + 2 * (w + d) > atlas["texture_width"] or v + d + h > atlas["texture_height"]:
+                    errors.append(f"UV outside atlas in {model_name} bone {bone['name']}")
     for animation_key, animation_body in animation.get("animations", {}).items():
         for bone_name in animation_body.get("bones", {}):
             if bone_name not in bone_names:

@@ -31,7 +31,8 @@ public final class ProceduralGlowLayer<T extends GeoAnimatable> extends GeoRende
             return;
         }
         RenderType glow = RenderType.eyes(glowTexture);
+        int tint = glowTexture.equals(ProceduralTextures.BRAD_GLOW) ? 0xFFACACAC : 0xFFFFFFFF;
         getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, glow,
-                bufferSource.getBuffer(glow), partialTick, LightTexture.FULL_BRIGHT, packedOverlay, -1);
+                bufferSource.getBuffer(glow), partialTick, LightTexture.FULL_BRIGHT, packedOverlay, tint);
     }
 }

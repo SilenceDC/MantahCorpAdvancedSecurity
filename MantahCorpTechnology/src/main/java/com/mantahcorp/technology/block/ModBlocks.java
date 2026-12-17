@@ -27,7 +27,7 @@ public final class ModBlocks {
 
     /** Translucent glass-like dome panel. Drops nothing; a dome is repaired with /mctech dome resume. */
     public static final Supplier<Block> DOME_PANEL = BLOCKS.register("dome_panel",
-            () -> new Block(BlockBehaviour.Properties.of()
+            () -> new net.minecraft.world.level.block.TransparentBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_LIGHT_BLUE)
                     .strength(3.0F, 12.0F)
                     .sound(SoundType.GLASS)

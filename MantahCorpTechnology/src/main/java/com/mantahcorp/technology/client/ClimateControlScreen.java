@@ -1,6 +1,7 @@
 package com.mantahcorp.technology.client;
 
 import com.mantahcorp.technology.client.climate.ClientDomeState;
+import com.mantahcorp.technology.client.climate.AdvancedWeatherBridge;
 import com.mantahcorp.technology.client.climate.DomeObservation;
 import com.mantahcorp.technology.dome.climate.ClimatePreset;
 import com.mantahcorp.technology.dome.climate.WeatherMode;
@@ -32,6 +33,7 @@ public final class ClimateControlScreen extends Screen {
     private int weatherLabelY;
     private int togglesLabelY;
     private int observeLabelY;
+    private int page;
     private String notice = "";
 
     public ClimateControlScreen(Screen parent) {
@@ -51,7 +53,7 @@ public final class ClimateControlScreen extends Screen {
                 .bounds(left + panelW - 25, top + 7, 18, 18).build());
 
         ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
-        int y = top + 62;
+        int y = top + 58;
         if (dome != null && dome.ready()) {
             climateLabelY = y - 12;
             int x = left + 10;
@@ -63,8 +65,22 @@ public final class ClimateControlScreen extends Screen {
             weatherLabelY = y - 12;
             x = left + 10;
             for (WeatherMode mode : WeatherMode.values()) {
-                String label = (dome.weather() == mode ? "\u00bb " : "") + capitalise(mode.id);
+                String effect = switch (mode) {
+                    case STORM -> dome.preset() == ClimatePreset.DESERT ? "Sandstorm" : dome.preset().snow ? "Blizzard" : "Storm";
+                    case RAIN -> dome.preset().snow ? "Snow" : "Rain";
+                    case CLEAR -> "Clear";
+                };
+                String label = (dome.weather() == mode ? "» " : "") + effect;
                 x = flow(x, y, label, () -> run("dome weather " + mode.id));
+            }
+            AdvancedWeatherBridge sample = AdvancedWeatherBridge.sample(dome.preset());
+            if (sample != null) {
+                flow(x, y, "Copy outside", () -> {
+                    AdvancedWeatherBridge now = AdvancedWeatherBridge.sample(dome.preset());
+                    if (now == null) return;
+                    if (now.climate() != dome.preset()) run("dome climate " + now.climate().id);
+                    run("dome weather " + now.weather().id);
+                });
             }
             y += 32;
             togglesLabelY = y - 12;
@@ -72,7 +88,7 @@ public final class ClimateControlScreen extends Screen {
             final boolean skyOn = dome.sky();
             x = left + 10;
             x = flow(x, y, "Climate: " + (climateOn ? "ON" : "OFF"), () -> run("dome active " + !climateOn));
-            flow(x, y, "Artificial sky: " + (skyOn ? "ON" : "OFF (glass)"), () -> run("dome sky " + !skyOn));
+            flow(x, y, skyOn ? "Panels: Artificial sky" : "Panels: Glass", () -> run("dome sky " + !skyOn));
             y += 32;
         } else {
             climateLabelY = -100;
@@ -84,10 +100,14 @@ public final class ClimateControlScreen extends Screen {
         observeLabelY = y;
         y += 12;
         int bottomY = top + panelH - 28;
-        if (dome != null && this.minecraft != null && this.minecraft.level != null && this.minecraft.player != null) {
+        int pages = 1;
+        if (dome != null && dome.ready() && this.minecraft != null && this.minecraft.level != null && this.minecraft.player != null) {
             Vec3 here = this.minecraft.player.position();
             List<LivingEntity> candidates = DomeObservation.candidates(this.minecraft.level, dome.shape(), here);
-            int rows = Math.max(0, Math.min(6, (bottomY - 4 - y) / 21));
+            int rows = Math.max(1, Math.min(6, (bottomY - 4 - y) / 21));
+            pages = Math.max(1, (candidates.size() + rows - 1) / rows);
+            page = Math.min(page, pages - 1);
+            candidates = candidates.subList(page * rows, candidates.size());
             for (int i = 0; i < Math.min(rows, candidates.size()); i++) {
                 LivingEntity entity = candidates.get(i);
                 final int id = entity.getId();
@@ -96,7 +116,7 @@ public final class ClimateControlScreen extends Screen {
                 String label = (picked ? "[x] " : "[  ] ") + DomeObservation.displayName(entity) + "   " + distance + " m";
                 addRenderableWidget(Button.builder(Component.literal(label), b -> {
                     if (!DomeObservation.toggle(id)) {
-                        notice = "You can watch up to " + DomeObservation.MAX + " dinosaurs. Untick one first.";
+                        notice = "Untick a dinosaur first.";
                     } else {
                         notice = "";
                     }
@@ -111,7 +131,9 @@ public final class ClimateControlScreen extends Screen {
             notice = "";
             rebuild();
         });
-        flow(bx, bottomY, "Back", this::onClose);
+        bx = flow(bx, bottomY, "Back", this::onClose);
+        if (page > 0) bx = flow(bx, bottomY, "<", () -> { page--; rebuild(); });
+        if (page + 1 < pages) flow(bx, bottomY, ">", () -> { page++; rebuild(); });
     }
 
     private int flow(int x, int y, String label, Runnable action) {
@@ -166,21 +188,19 @@ public final class ClimateControlScreen extends Screen {
             String status = dome.ready() ? "READY" : "BUILDING";
             graphics.drawString(this.font, "Dome radius " + (int) dome.shape().radius() + ", height " + (int) dome.shape().height()
                     + "   Status: " + status, left + 10, top + 36, 0xFFE7F4FA, false);
-            if (dome.ready()) {
-                graphics.drawString(this.font, "Climate and weather apply only inside the dome.", left + 10, top + 48, 0xFFB8C6CE, false);
-            } else {
+            if (!dome.ready()) {
                 graphics.drawString(this.font, "Controls unlock when the dome is finished.", left + 10, top + 48, 0xFFFFC56E, false);
             }
         }
         if (climateLabelY > 0) {
             graphics.drawString(this.font, "CLIMATE", left + 10, climateLabelY, 0xFF8FD3E8, false);
-            graphics.drawString(this.font, "WEATHER  (storm = sandstorm in desert, blizzard in arctic)", left + 10, weatherLabelY, 0xFF8FD3E8, false);
-            graphics.drawString(this.font, "ARTIFICIAL SKY OFF = glass dome you can see through, ON = sky with clouds", left + 10, togglesLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "WEATHER", left + 10, weatherLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, "PANELS   /   Glass lets you see outside", left + 10, togglesLabelY, 0xFF8FD3E8, false);
         }
-        graphics.drawString(this.font, "BIG SCREEN IN THE SKY (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
-                + "): tick up to three dinosaurs inside the dome", left + 10, observeLabelY, 0xFF8FD3E8, false);
+        graphics.drawString(this.font, "NORTH SKY SCREEN  (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
+                + ")   Select dinosaurs", left + 10, observeLabelY, 0xFF8FD3E8, false);
         if (!notice.isEmpty()) {
-            graphics.drawString(this.font, notice, left + 160, top + panelH - 22, 0xFFFFC56E, false);
+            graphics.drawString(this.font, notice, left + panelW - 134, top + 36, 0xFFFFC56E, false);
         }
     }
 
