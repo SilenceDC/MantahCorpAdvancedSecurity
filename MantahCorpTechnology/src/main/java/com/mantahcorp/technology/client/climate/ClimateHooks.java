@@ -13,9 +13,9 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
- * Client hooks for the dome climate: fog colour and distance (events), the observation panels and
- * the debug overlay (GUI). Sky, cloud and rain levels are handled by the mixins in the mixin package.
- * With no dome known, or a weight of 0, every handler returns before changing anything.
+ * Client hooks for the dome climate: fog colour and distance (events) and the debug overlay (GUI). Sky and
+ * cloud colour are handled by the mixin in the mixin package and by the artificial sky renderer. With no
+ * dome known, or a weight of 0, every handler returns before changing anything.
  */
 @EventBusSubscriber(modid = MantahCorpTechnology.MOD_ID, value = Dist.CLIENT)
 public final class ClimateHooks {
@@ -84,7 +84,10 @@ public final class ClimateHooks {
         double weight = ClientDomeState.weightAt(camera);
         GuiGraphics graphics = event.getGuiGraphics();
 
-        ObservationHud.render(graphics, minecraft);
+        // The flat on-screen dinosaur panels are off by default: the big screen in the sky replaces them.
+        if (ClientDomeState.enabled("hud")) {
+            ObservationHud.render(graphics, minecraft);
+        }
 
         if (ClientDomeState.virtualDome() != null) {
             ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
