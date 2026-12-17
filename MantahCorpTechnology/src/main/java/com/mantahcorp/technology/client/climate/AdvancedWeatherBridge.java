@@ -3,7 +3,7 @@ package com.mantahcorp.technology.client.climate;
 import com.mantahcorp.technology.dome.climate.ClimatePreset;
 import com.mantahcorp.technology.dome.climate.WeatherMode;
 
-/** Optional one-shot import on the client thread. Never call the dimension-wide weather setters. */
+/** Optional live import on the client thread. Never call the dimension-wide weather setters. */
 public record AdvancedWeatherBridge(ClimatePreset climate, WeatherMode weather) {
     public static AdvancedWeatherBridge sample(ClimatePreset current) {
         try {

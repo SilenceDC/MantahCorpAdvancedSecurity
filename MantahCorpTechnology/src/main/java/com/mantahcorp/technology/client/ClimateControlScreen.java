@@ -29,6 +29,7 @@ public final class ClimateControlScreen extends Screen {
     private int left;
     private int top;
     private int builtVersion = -1;
+    private boolean liveAvailable;
     private int climateLabelY;
     private int weatherLabelY;
     private int togglesLabelY;
@@ -50,7 +51,7 @@ public final class ClimateControlScreen extends Screen {
         this.builtVersion = ClientDomeState.syncVersion();
 
         addRenderableWidget(Button.builder(Component.literal("\u00d7"), b -> onClose())
-                .bounds(left + panelW - 25, top + 7, 18, 18).build());
+                .bounds(left + panelW - 25, top + 7, 18, 18).build(ConsoleButton::new));
 
         ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
         int y = top + 58;
@@ -64,23 +65,17 @@ public final class ClimateControlScreen extends Screen {
             y += 32;
             weatherLabelY = y - 12;
             x = left + 10;
+            liveAvailable = AdvancedWeatherBridge.sample(dome.preset()) != null;
             for (WeatherMode mode : WeatherMode.values()) {
+                if (mode == WeatherMode.LIVE && !liveAvailable) continue;
                 String effect = switch (mode) {
                     case STORM -> dome.preset() == ClimatePreset.DESERT ? "Sandstorm" : dome.preset().snow ? "Blizzard" : "Storm";
                     case RAIN -> dome.preset().snow ? "Snow" : "Rain";
+                    case LIVE -> "Live weather";
                     case CLEAR -> "Clear";
                 };
                 String label = (dome.weather() == mode ? "» " : "") + effect;
                 x = flow(x, y, label, () -> run("dome weather " + mode.id));
-            }
-            AdvancedWeatherBridge sample = AdvancedWeatherBridge.sample(dome.preset());
-            if (sample != null) {
-                flow(x, y, "Copy outside", () -> {
-                    AdvancedWeatherBridge now = AdvancedWeatherBridge.sample(dome.preset());
-                    if (now == null) return;
-                    if (now.climate() != dome.preset()) run("dome climate " + now.climate().id);
-                    run("dome weather " + now.weather().id);
-                });
             }
             y += 32;
             togglesLabelY = y - 12;
@@ -89,7 +84,19 @@ public final class ClimateControlScreen extends Screen {
             x = left + 10;
             x = flow(x, y, "Climate: " + (climateOn ? "ON" : "OFF"), () -> run("dome active " + !climateOn));
             flow(x, y, skyOn ? "Panels: Artificial sky" : "Panels: Glass", () -> run("dome sky " + !skyOn));
-            y += 32;
+            y += 22;
+            var wind = addRenderableWidget(new net.minecraft.client.gui.components.AbstractSliderButton(
+                    left + 10, y, panelW - 84, 20, Component.empty(), dome.wind() / 360.0) {
+                { updateMessage(); }
+                public int degrees() { return (int)Math.round(value * 360); }
+                protected void applyValue() {}
+                protected void updateMessage() {
+                    String[] compass = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+                    setMessage(Component.literal("From " + degrees() + "°  " + compass[((degrees()+22)/45)%8]));
+                }
+            });
+            flow(left + panelW - 70, y, "Apply", () -> run("dome wind " + wind.degrees()));
+            y += 23;
         } else {
             climateLabelY = -100;
             weatherLabelY = -100;
@@ -121,7 +128,7 @@ public final class ClimateControlScreen extends Screen {
                         notice = "";
                     }
                     rebuild();
-                }).bounds(left + 10, y + i * 21, panelW - 20, 19).build());
+                }).bounds(left + 10, y + i * 21, panelW - 20, 19).build(ConsoleButton::new));
             }
         }
 
@@ -139,7 +146,7 @@ public final class ClimateControlScreen extends Screen {
     private int flow(int x, int y, String label, Runnable action) {
         int width = this.font.width(label) + 14;
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-                .bounds(x, y, width, 20).build());
+                .bounds(x, y, width, 20).build(ConsoleButton::new));
         return x + width + 4;
     }
 
@@ -194,7 +201,7 @@ public final class ClimateControlScreen extends Screen {
         }
         if (climateLabelY > 0) {
             graphics.drawString(this.font, "CLIMATE", left + 10, climateLabelY, 0xFF8FD3E8, false);
-            graphics.drawString(this.font, "WEATHER", left + 10, weatherLabelY, 0xFF8FD3E8, false);
+            graphics.drawString(this.font, liveAvailable ? "WEATHER   /   Live follows Advanced Weather" : "WEATHER   /   Advanced Weather offline", left + 10, weatherLabelY, 0xFF8FD3E8, false);
             graphics.drawString(this.font, "PANELS   /   Glass lets you see outside", left + 10, togglesLabelY, 0xFF8FD3E8, false);
         }
         graphics.drawString(this.font, "NORTH SKY SCREEN  (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX

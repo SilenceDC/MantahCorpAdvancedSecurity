@@ -44,5 +44,11 @@ public final class ModBlocks {
                     .strength(4.0F, 12.0F)
                     .sound(SoundType.METAL)));
 
+    public static final Supplier<Block> MONITOR = BLOCKS.register("operations_monitor",
+            () -> new OperationsBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL)
+                    .noOcclusion().lightLevel(state -> 6)));
+    public static final Supplier<Block> KEYBOARD = BLOCKS.register("operations_keyboard",
+            () -> new OperationsBlock(BlockBehaviour.Properties.of().strength(1).sound(SoundType.METAL).noOcclusion()));
+
     private ModBlocks() {}
 }

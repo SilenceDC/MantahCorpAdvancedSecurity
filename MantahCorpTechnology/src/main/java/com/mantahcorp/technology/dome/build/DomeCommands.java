@@ -83,6 +83,9 @@ public final class DomeCommands {
                                 .then(Commands.argument("enabled", BoolArgumentType.bool())
                                         .executes(context -> setActive(context.getSource(),
                                                 BoolArgumentType.getBool(context, "enabled")))))
+                        .then(Commands.literal("wind")
+                                .then(Commands.argument("degrees", IntegerArgumentType.integer(0, 360))
+                                        .executes(c -> setWind(c.getSource(), IntegerArgumentType.getInteger(c, "degrees")))))
                         .then(Commands.literal("sky")
                                 .then(Commands.argument("enabled", BoolArgumentType.bool())
                                         .executes(context -> setSky(context.getSource(),
@@ -158,6 +161,16 @@ public final class DomeCommands {
         DomeSavedData.get(source.getLevel()).touch();
         DomeNetwork.broadcast(source.getLevel());
         source.sendSuccess(() -> Component.literal("Dome climate is now " + (enabled ? "ON" : "OFF") + "."), true);
+        return 1;
+    }
+
+    private static int setWind(CommandSourceStack source, int degrees) {
+        DomeSavedData.Record record = controllable(source);
+        if (record == null) return 0;
+        record.wind = degrees;
+        DomeSavedData.get(source.getLevel()).touch();
+        DomeNetwork.broadcast(source.getLevel());
+        source.sendSuccess(() -> Component.literal("Precipitation from " + degrees + "°"), false);
         return 1;
     }
 

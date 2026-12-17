@@ -23,7 +23,7 @@ public final class DomeNetwork {
             entries.add(new DomeSyncPayload.Entry(record.id, record.x, record.y, record.z,
                     record.radius, record.height,
                     record.presetEnum().ordinal(), record.weatherEnum().ordinal(),
-                    record.active, record.sky, DomeSavedData.STATUS_READY.equals(record.status)));
+                    record.active, record.sky, DomeSavedData.STATUS_READY.equals(record.status), record.wind));
         }
         return new DomeSyncPayload(entries);
     }

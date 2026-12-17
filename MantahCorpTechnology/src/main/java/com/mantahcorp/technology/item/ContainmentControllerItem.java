@@ -54,11 +54,19 @@ public final class ContainmentControllerItem extends Item {
     }
 
     public static void deploySquad(ServerLevel serverLevel, Player player, LivingEntity target, boolean gas) {
+        deploySquad(serverLevel, player, target, gas, "");
+    }
+
+    public static void deploySquad(ServerLevel serverLevel, Player player, LivingEntity target, boolean gas, String squad) {
         UUID group = UUID.randomUUID();
         for (int corner = 0; corner < 4; corner++) {
             CaptureDroneEntity drone = new CaptureDroneEntity(ModEntities.CAPTURE_DRONE.get(), serverLevel);
             drone.assignMission(target, group, player.getUUID(), corner);
             drone.setGasCommand(gas);
+            if (!squad.isEmpty()) {
+                drone.getPersistentData().putString("MCSquad", squad);
+                drone.setCustomName(Component.literal(squad + " / D" + (corner+1)));
+            }
             serverLevel.addFreshEntity(drone);
         }
         player.sendSystemMessage(Component.literal(gas

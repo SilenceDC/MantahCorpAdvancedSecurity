@@ -8,7 +8,8 @@ import java.util.Locale;
 public enum WeatherMode {
     CLEAR("clear", 0.0F, 0.0F),
     RAIN("rain", 0.85F, 0.0F),
-    STORM("storm", 1.0F, 1.0F);
+    STORM("storm", 1.0F, 1.0F),
+    LIVE("live", 0.0F, 0.0F);
 
     public final String id;
     public final float rain;

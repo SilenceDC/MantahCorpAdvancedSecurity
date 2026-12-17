@@ -36,6 +36,13 @@ public final class ModItems {
     public static final Supplier<Item> DOME_FRAME_ITEM = ITEMS.register("dome_frame",
             () -> new BlockItem(ModBlocks.DOME_FRAME.get(), new Item.Properties()));
 
+    public static final Supplier<Item> MONITOR = ITEMS.register("operations_monitor",
+            () -> new BlockItem(ModBlocks.MONITOR.get(), new Item.Properties()));
+    public static final Supplier<Item> KEYBOARD = ITEMS.register("operations_keyboard",
+            () -> new BlockItem(ModBlocks.KEYBOARD.get(), new Item.Properties()));
+    public static final Supplier<Item> LINKER = ITEMS.register("console_link",
+            () -> new ConsoleLinkItem(new Item.Properties().stacksTo(1)));
+
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.mantahcorptech.main"))
@@ -45,6 +52,9 @@ public final class ModItems {
                         output.accept(TRACKING_TAG.get());
                         output.accept(EMERGENCY_CONTROL_ITEM.get());
                         output.accept(COMMAND_TABLET.get());
+                        output.accept(MONITOR.get());
+                        output.accept(KEYBOARD.get());
+                        output.accept(LINKER.get());
                         output.accept(CONTAINMENT_CONTROLLER.get());
                         output.accept(BRAD_DOCK_ITEM.get());
                         output.accept(PADDOCK_PERIMETER_TOOL.get());

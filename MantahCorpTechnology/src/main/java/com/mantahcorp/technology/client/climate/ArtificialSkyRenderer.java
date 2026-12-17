@@ -37,11 +37,21 @@ import org.slf4j.Logger;
 public final class ArtificialSkyRenderer {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation CLOUDS = ResourceLocation.withDefaultNamespace("textures/environment/clouds.png");
-    private static final int SEGMENTS = 48;
-    private static final int RINGS = 16;
+    private static final int SEGMENTS = 96;
+    private static final int RINGS = 32;
     private static boolean failed;
 
     private ArtificialSkyRenderer() {}
+
+    @SubscribeEvent
+    public static void outline(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block event) {
+        var pos = event.getTarget().getBlockPos();
+        var level = Minecraft.getInstance().level;
+        if (level != null && PanelModel.hidden(pos)
+                && level.getBlockState(pos).is(com.mantahcorp.technology.block.ModBlocks.DOME_PANEL.get())) {
+            event.setCanceled(true);
+        }
+    }
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
@@ -49,12 +59,14 @@ public final class ArtificialSkyRenderer {
             return;
         }
         if (!ClientDomeState.hasAnyDome()) {
+            PanelModel.project(null);
             return;
         }
         Vec3 eye = event.getCamera().getPosition();
         ClientDomeState.weightAt(eye);
         ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
         if (dome == null || !dome.sky() || !dome.shape().contains(eye.x, eye.y, eye.z)) {
+            PanelModel.project(null);
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -64,7 +76,9 @@ public final class ArtificialSkyRenderer {
         }
         try {
             draw(event, level, dome);
+            PanelModel.project(dome.shape());
         } catch (RuntimeException exception) {
+            PanelModel.project(null);
             failed = true;
             LOGGER.error("The artificial sky was switched off after a rendering error", exception);
         }
@@ -81,14 +95,9 @@ public final class ArtificialSkyRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float tick = event.getRenderTick() + partial;
 
-        // Keep the eye inside the mesh even at the edge, allowing for the near clip
-        // plane and the chords between vertices. A fixed inset leaves a transparent band.
-        double ri = shape.radius() - 1;
-        double hi = shape.height() - 1;
-        double distance = shape.normalisedDistance(cam.x, cam.y, cam.z);
-        double inset = Math.max(1 - 1.0 / hi, distance + 0.16 / hi + 0.004);
-        double a = ri * inset;
-        double b = hi * inset;
+        // Fixed projection behind the inner shell. Never resize the horizon with camera motion.
+        double a = shape.radius() - 0.25;
+        double b = shape.height() - 0.25;
         Vec3 zenith = ClimateRender.skyTarget(level, dome, partial);
         Vec3 horizon = ClimateRender.horizonTarget(level, dome, partial);
         Vec3 cloud = ClimateRender.cloudTarget(level, dome, partial);

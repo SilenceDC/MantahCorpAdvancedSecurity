@@ -13,5 +13,8 @@
   "block.mantahcorptech.dome_panel": "Climate Dome Panel",
   "item.mantahcorptech.dome_panel": "Climate Dome Panel",
   "block.mantahcorptech.dome_frame": "Climate Dome Frame",
-  "item.mantahcorptech.dome_frame": "Climate Dome Frame"
+  "item.mantahcorptech.dome_frame": "Climate Dome Frame",
+  "block.mantahcorptech.operations_monitor": "MC Operations Monitor",
+  "block.mantahcorptech.operations_keyboard": "MC Keyboard & Mouse",
+  "item.mantahcorptech.console_link": "MC Console Link Tool"
 }

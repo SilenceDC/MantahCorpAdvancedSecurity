@@ -99,8 +99,11 @@ public final class DomePrecipitationRenderer {
         float green = sand ? 0.72F : 1.0F;
         float blue = sand ? 0.46F : 1.0F;
         // Wind: storms drive the streaks sideways.
-        float windX = storm ? 0.55F : 0.0F;
-        float windZ = storm ? 0.25F : 0.0F;
+        // Compass bearing of the source. Top vertices sit upwind of impact.
+        double bearing = Math.toRadians(dome.wind());
+        float drift = storm ? 1.6F : 0.65F;
+        float windX = (float) Math.sin(bearing) * drift;
+        float windZ = -(float) Math.cos(bearing) * drift;
 
         int stamp = event.getRenderTick() / 20;
         if (stamp != cacheStamp) {
@@ -112,7 +115,6 @@ public final class DomePrecipitationRenderer {
         BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
         int baseX = Mth.floor(cam.x);
         int baseZ = Mth.floor(cam.z);
-        int quads = 0;
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 int distSq = dx * dx + dz * dz;
@@ -126,6 +128,13 @@ public final class DomePrecipitationRenderer {
                 double ceiling = shape.ceilingAt(cx, cz);
                 if (Double.isNaN(ceiling)) {
                     continue;
+                }
+                // Use actual roof panels as emitters. A broken or missing column stays dry.
+                if (dome != ClientDomeState.virtualDome()) {
+                    int roof = (int) Math.ceil(ceiling - 0.00001);
+                    BlockPos panel = new BlockPos(bx, roof, bz);
+                    if (!level.getBlockState(panel).is(com.mantahcorp.technology.block.ModBlocks.DOME_PANEL.get())) continue;
+                    ceiling = roof;
                 }
                 double top = Math.min(ceiling - 0.2, cam.y + 14.0);
                 int ground = groundHeight(level, bx, bz, (int) Math.floor(top), (int) Math.floor(shape.cy()));
@@ -169,12 +178,9 @@ public final class DomePrecipitationRenderer {
                 buffer.addVertex(x2 + shearX, yTop, z2 + shearZ).setUv(u1, vTop).setColor(red, green, blue, alpha).setLight(light);
                 buffer.addVertex(x2, yBottom, z2).setUv(u1, vBottom).setColor(red, green, blue, alpha).setLight(light);
                 buffer.addVertex(x1, yBottom, z1).setUv(u0, vBottom).setColor(red, green, blue, alpha).setLight(light);
-                quads++;
             }
         }
-        if (quads == 0) {
-            return;
-        }
+        // build() also closes an empty batch when no panels are present.
         MeshData mesh = buffer.build();
         if (mesh == null) {
             return;

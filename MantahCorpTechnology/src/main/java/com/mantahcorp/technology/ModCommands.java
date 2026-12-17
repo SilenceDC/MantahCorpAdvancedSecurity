@@ -31,6 +31,10 @@ public final class ModCommands {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("mctech")
+            .then(StationOrders.commands())
+            .then(Commands.literal("tranq").then(Commands.argument("unit", IntegerArgumentType.integer(-1))
+                .then(Commands.argument("target", IntegerArgumentType.integer(0)).executes(c ->
+                    tranquilize(c.getSource(), IntegerArgumentType.getInteger(c, "unit"), IntegerArgumentType.getInteger(c, "target"))))))
             .then(Commands.literal("follow").then(Commands.argument("id", IntegerArgumentType.integer())
                 .executes(c -> brads(c.getSource(), IntegerArgumentType.getInteger(c, "id"), b -> b.commandFollow(c.getSource().getPlayer())))))
             .then(Commands.literal("hold").then(Commands.argument("id", IntegerArgumentType.integer())
@@ -152,6 +156,25 @@ public final class ModCommands {
                 "MANTAH CORP: NAVIGATION ORDER UPLOADED. " + assigned + " drone(s) assigned to "
                         + destination.getX() + ", " + destination.getY() + ", " + destination.getZ() + "."));
         return assigned;
+    }
+
+    static int tranquilize(CommandSourceStack source, int id, int targetId)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        if (!(source.getLevel().getEntity(targetId) instanceof LivingEntity target)
+                || !target.isAlive() || !JurassicRebornBridge.isDinosaur(target) || player.distanceToSqr(target) > 6400) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("Target unavailable or beyond 80 blocks."));
+            return 0;
+        }
+        var unit = findBrads(source, id, player).stream()
+                .filter(b -> b.isAlive() && b.distanceToSqr(player) <= 9216 && b.getBatteryPercent() > 10)
+                .min(java.util.Comparator.comparingDouble(b -> b.distanceToSqr(target)));
+        if (unit.isEmpty()) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("Deploy a charged BRAD within 96 blocks first."));
+            return 0;
+        }
+        unit.get().commandSleep(target, player);
+        return 1;
     }
 
     private static int deployDronesOnTarget(CommandSourceStack source, int targetId) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

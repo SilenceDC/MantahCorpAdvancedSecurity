@@ -49,6 +49,7 @@ public final class DomeSavedData extends SavedData {
         public boolean active = true;
         /** Artificial sky: when on, the inside shows a sky with clouds and hides the outside; when off the dome is plain glass. */
         public boolean sky = true;
+        public int wind;
 
         public Record(UUID id, int x, int y, int z, int radius, int height, String status) {
             this.id = id;
@@ -134,6 +135,7 @@ public final class DomeSavedData extends SavedData {
             if (entry.contains("active")) {
                 record.active = entry.getBoolean("active");
             }
+            record.wind = Math.clamp(entry.getInt("wind"), 0, 360);
             if (entry.contains("sky")) {
                 record.sky = entry.getBoolean("sky");
             }
@@ -165,6 +167,7 @@ public final class DomeSavedData extends SavedData {
             entry.putString("weather", record.weather);
             entry.putBoolean("active", record.active);
             entry.putBoolean("sky", record.sky);
+            entry.putInt("wind", record.wind);
             list.add(entry);
         }
         tag.put("domes", list);
