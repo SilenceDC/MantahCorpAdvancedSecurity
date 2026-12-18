@@ -465,7 +465,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     private void renderTranquilizerShot(ServerLevel serverLevel, LivingEntity target) {
         Vec3 forward = this.getLookAngle().normalize();
-        Vec3 muzzle = this.position().add(0.0D, this.getBbHeight() * 0.72D, 0.0D).add(forward.scale(0.55D));
+        Vec3 muzzle = this.position().add(0.0D, isElite() ? 2.47D : this.getBbHeight() * 0.72D, 0.0D)
+                .add(forward.scale(isElite() ? 0.70D : 0.55D));
         Vec3 impact = new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ());
         double distance = muzzle.distanceTo(impact);
         int steps = Math.max(6, Math.min(48, (int) Math.ceil(distance * 4.0D)));

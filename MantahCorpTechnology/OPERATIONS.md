@@ -51,3 +51,11 @@ Weather is visual. Rain, snow and sand use local columns under installed dome pa
 | Standard BRAD beacon | Iron ingot, redstone dust and copper ingot |
 
 A redstone signal opens the bulkhead. Wire the emergency panel through a redstone inverter if you want its alarm signal to close powered bulkheads. Place door blocks manually at the entrances you want to control.
+
+## Upright BRAD-X
+
+BRAD-X now has a separate upright biped model inspired by the supplied reference: raised reptilian head, ribbed neck, layered chest and thigh armour, long articulated arms, fingers and clawed feet. Its idle, walk, run, scan and tranquilizer animations use this new skeleton. The standard BRAD retains its quadruped model and original animations.
+
+BRAD-X is 2.75 blocks tall and requires three blocks of clear headroom for deployment and navigation. Existing `brad_x` entities retain their identity and orders, but their new height also applies to saved units; move any units parked under low ceilings into a taller space before upgrading. Eyes remain subdued white normally and switch to red during tranquilizer firing, with no antenna. The tranquilizer effect originates at the raised mouth.
+
+The original model source is `tools/build_brad_x.py`; run it with Python 3 to regenerate the elite geometry and animation files. This is a Minecraft cuboid interpretation, not an imported Sketchfab asset. Resource validation and Gradle build pass; in-game animation and doorway clearance still require a play test.

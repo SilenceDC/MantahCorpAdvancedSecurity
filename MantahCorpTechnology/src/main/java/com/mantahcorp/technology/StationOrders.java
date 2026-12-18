@@ -70,7 +70,8 @@ public final class StationOrders {
                     if (!player.isCreative()) beacon.shrink(1);
                     return reply(player, squad + " " + unit.unitName() + " deployed.");
                 }
-                return reply(player,"Clear a two-block-high space near the keyboard.");
+                return reply(player,elite ? "Clear a three-block-high space near the keyboard for BRAD-X."
+                        : "Clear a two-block-high space near the keyboard for BRAD.");
             }
             case "release" -> {
                 if (drones.isEmpty()) return reply(player, "No local drone flight for " + squad);
