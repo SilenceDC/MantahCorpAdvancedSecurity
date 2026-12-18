@@ -14,7 +14,7 @@ public final class DomeNetworkRegistration {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToClient(OpenStation.TYPE, OpenStation.CODEC,
                 (packet, context) -> com.mantahcorp.technology.client.StationScreen.open(packet));
         registrar.playToClient(DomeSyncPayload.TYPE, DomeSyncPayload.STREAM_CODEC,

@@ -53,56 +53,14 @@ public final class ClimateRender {
         return new Vec3(r * dark, g * dark, b * dark);
     }
 
-    // ---- Targets used by the artificial sky (no vanilla blending) ----
-
-    private static double rainFor(ClientDomeState.ClientDome dome) {
-        return dome.active() ? ClientDomeState.rainNow() : 0.0;
-    }
-
-    private static double thunderFor(ClientDomeState.ClientDome dome) {
-        return dome.active() ? ClientDomeState.thunderNow() : 0.0;
-    }
-
-    private static ClimatePreset presetFor(ClientDomeState.ClientDome dome) {
-        return dome.active() ? dome.preset() : ClimatePreset.TROPICAL;
-    }
-
-    public static Vec3 skyTarget(ClientLevel level, ClientDomeState.ClientDome dome, float partialTick) {
-        ClimatePreset p = presetFor(dome);
-        return shade(dome, p.skyR, p.skyG, p.skyB, rainFor(dome), thunderFor(dome), dayFactor(level, partialTick));
-    }
-
-    public static Vec3 horizonTarget(ClientLevel level, ClientDomeState.ClientDome dome, float partialTick) {
-        ClimatePreset p = presetFor(dome);
-        return shade(dome, p.fogR, p.fogG, p.fogB, rainFor(dome), thunderFor(dome), dayFactor(level, partialTick));
-    }
-
-    public static Vec3 cloudTarget(ClientLevel level, ClientDomeState.ClientDome dome, float partialTick) {
-        ClimatePreset p = presetFor(dome);
-        return shade(dome, p.cloudR, p.cloudG, p.cloudB, rainFor(dome), thunderFor(dome), dayFactor(level, partialTick));
-    }
-
-    // ---- Vanilla blending hooks (used when the artificial sky is off, and for fog) ----
-
-    public static Vec3 skyColor(ClientLevel level, Vec3 vanilla, Vec3 pos, float partialTick) {
-        ClientDomeState.weightAt(pos);
-        double weight = ClientDomeState.climateWeight();
-        ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
-        if (weight <= 0.0 || dome == null || !ClientDomeState.enabled("sky")) {
-            return vanilla;
-        }
-        Vec3 target = skyTarget(level, dome, partialTick);
-        return new Vec3(lerp(vanilla.x, target.x, weight), lerp(vanilla.y, target.y, weight), lerp(vanilla.z, target.z, weight));
-    }
-
     public static Vec3 cloudColor(ClientLevel level, Vec3 vanilla, float partialTick) {
-        double weight = ClientDomeState.climateWeight();
         ClientDomeState.ClientDome dome = ClientDomeState.currentDome();
-        if (weight <= 0.0 || dome == null || !ClientDomeState.enabled("clouds")) {
-            return vanilla;
-        }
-        Vec3 target = cloudTarget(level, dome, partialTick);
-        return new Vec3(lerp(vanilla.x, target.x, weight), lerp(vanilla.y, target.y, weight), lerp(vanilla.z, target.z, weight));
+        if (dome == null || !dome.active() || !ClientDomeState.enabled("clouds")) return vanilla;
+        Vec3 camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        if (!dome.shape().contains(camera.x, camera.y, camera.z)) return vanilla;
+        double brightness = (0.12 + 0.88 * dayFactor(level, partialTick))
+                * (1 - 0.54 * ClientDomeState.rainNow() - 0.14 * ClientDomeState.thunderNow());
+        return new Vec3(brightness, brightness, brightness);
     }
 
     /** Target fog colour (RGB 0 to 1) for the dome the camera is in, or null if none applies. */
@@ -111,7 +69,10 @@ public final class ClimateRender {
         if (level == null || dome == null) {
             return null;
         }
-        Vec3 target = horizonTarget(level, dome, partialTick);
+        if (!sandstorm(dome) && !blizzard(dome)) return null;
+        ClimatePreset p = dome.preset();
+        Vec3 target = shade(dome, p.fogR, p.fogG, p.fogB, ClientDomeState.rainNow(),
+                ClientDomeState.thunderNow(), dayFactor(level, partialTick));
         return new float[] {(float) target.x, (float) target.y, (float) target.z};
     }
 

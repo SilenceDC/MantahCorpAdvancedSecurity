@@ -17,6 +17,12 @@ public final class ClientRegistration {
                         ? new com.mantahcorp.technology.client.climate.PanelModel(model) : model);
     }
 
+    @SubscribeEvent
+    public static void registerPanels(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(com.mantahcorp.technology.block.ModBlocks.PANEL_ENTITY.get(),
+                context -> new MonitorRenderer());
+    }
+
     private ClientRegistration() {}
 
     @SubscribeEvent

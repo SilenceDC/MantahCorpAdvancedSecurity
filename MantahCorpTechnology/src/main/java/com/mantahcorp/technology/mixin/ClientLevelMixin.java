@@ -10,19 +10,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Blends the sky and cloud colour towards the dome's climate while the camera is inside a dome.
+ * Leave the vanilla sky intact. Only adjust cloud brightness inside the dome.
  * Client only. With no dome known, or outside a dome, the vanilla value is returned unchanged.
  */
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelMixin {
-    @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true, require = 0)
-    private void mantahcorp$skyColor(Vec3 pos, float partialTick, CallbackInfoReturnable<Vec3> cir) {
-        if (!ClientDomeState.hasAnyDome()) {
-            return;
-        }
-        cir.setReturnValue(ClimateRender.skyColor((ClientLevel) (Object) this, cir.getReturnValue(), pos, partialTick));
-    }
-
     @Inject(method = "getCloudColor", at = @At("RETURN"), cancellable = true, require = 0)
     private void mantahcorp$cloudColor(float partialTick, CallbackInfoReturnable<Vec3> cir) {
         if (!ClientDomeState.hasAnyDome()) {

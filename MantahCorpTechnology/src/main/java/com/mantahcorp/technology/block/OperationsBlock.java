@@ -21,7 +21,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public final class OperationsBlock extends Block {
+public class OperationsBlock extends Block {
     public OperationsBlock(Properties p) {
         super(p);
         registerDefaultState(defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
@@ -47,7 +47,7 @@ public final class OperationsBlock extends Block {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer operator) {
             boolean keyboard = state.is(ModBlocks.KEYBOARD.get());
             if (!keyboard || ConsoleLinks.get(server).valid(server, pos, operator)) {
-                PacketDistributor.sendToPlayer(operator, new OpenStation(pos, keyboard));
+                PacketDistributor.sendToPlayer(operator, new OpenStation(pos, keyboard, keyboard ? ConsoleLinks.get(server).monitor(pos) : pos));
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

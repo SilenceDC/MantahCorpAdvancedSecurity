@@ -35,6 +35,10 @@ public final class ConsoleLinkItem extends Item {
             if (data.contains("Monitor") && dimension.equals(data.getString("World")) && pos.distSqr(screen)<=256
                     && level.hasChunkAt(screen) && level.mayInteract(player,screen)
                     && level.getBlockState(screen).is(ModBlocks.MONITOR.get())) {
+                if (com.mantahcorp.technology.block.MonitorWall.find(level,screen) == null) {
+                    player.sendSystemMessage(Component.literal("Use a complete monitor rectangle up to 10 × 10."));
+                    return InteractionResult.CONSUME;
+                }
                 ConsoleLinks.get(level).connect(pos,screen);
                 data.remove("Monitor");
                 data.remove("World");

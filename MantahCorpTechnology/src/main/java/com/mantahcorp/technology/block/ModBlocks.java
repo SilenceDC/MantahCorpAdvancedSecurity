@@ -3,6 +3,7 @@ package com.mantahcorp.technology.block;
 import com.mantahcorp.technology.MantahCorpTechnology;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -45,10 +46,15 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)));
 
     public static final Supplier<Block> MONITOR = BLOCKS.register("operations_monitor",
-            () -> new OperationsBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL)
+            () -> new MonitorBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL)
                     .noOcclusion().lightLevel(state -> 6)));
     public static final Supplier<Block> KEYBOARD = BLOCKS.register("operations_keyboard",
             () -> new OperationsBlock(BlockBehaviour.Properties.of().strength(1).sound(SoundType.METAL).noOcclusion()));
+
+    public static final DeferredRegister<BlockEntityType<?>> ENTITIES =
+            DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, MantahCorpTechnology.MOD_ID);
+    public static final Supplier<BlockEntityType<MonitorBlock.Panel>> PANEL_ENTITY = ENTITIES.register("monitor_panel",
+            () -> BlockEntityType.Builder.of(MonitorBlock.Panel::new, MONITOR.get()).build(null));
 
     private ModBlocks() {}
 }

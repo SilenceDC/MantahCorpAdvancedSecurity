@@ -30,12 +30,18 @@ public final class ConsoleLinks extends SavedData {
         if (links.entrySet().removeIf(e -> e.getKey().equals(pos) || e.getValue().equals(pos))) setDirty();
     }
 
+    public BlockPos monitor(BlockPos keyboard) { return links.get(keyboard); }
+
     public boolean valid(ServerLevel level, BlockPos pos, Player player) {
         BlockPos monitor = links.get(pos);
         if (!player.isSpectator() && player.distanceToSqr(pos.getCenter()) <= 64 && monitor != null
                 && pos.distSqr(monitor) <= 256 && level.hasChunkAt(monitor)
                 && level.getBlockState(pos).is(ModBlocks.KEYBOARD.get())
-                && level.getBlockState(monitor).is(ModBlocks.MONITOR.get())) return true;
+                && level.getBlockState(monitor).is(ModBlocks.MONITOR.get())) {
+            if (com.mantahcorp.technology.block.MonitorWall.find(level,monitor) != null) return true;
+            player.sendSystemMessage(Component.literal("Complete a rectangular screen up to 10 × 10, facing one direction."));
+            return false;
+        }
         player.sendSystemMessage(Component.literal("Use the link tool on a monitor, then on a keyboard within 16 blocks."));
         return false;
     }

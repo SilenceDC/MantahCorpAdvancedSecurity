@@ -14,6 +14,7 @@ public final class MantahCorpTechnology {
     public MantahCorpTechnology(IEventBus modEventBus) {
         ModEntities.ENTITY_TYPES.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);
+        ModBlocks.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModItems.CREATIVE_TABS.register(modEventBus);
         modEventBus.addListener(ModEntityEvents::registerAttributes);
