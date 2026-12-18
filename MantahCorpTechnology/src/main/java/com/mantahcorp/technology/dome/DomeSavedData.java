@@ -16,11 +16,13 @@ import java.util.UUID;
 /**
  * Per-dimension record of the climate domes that exist. Kept in its own file so it can never
  * affect the paddock data. Domes are stored in a list keyed by id, so allowing more than one
- * later needs no data migration (the first release allows one).
+ * lets old worlds load with their original dome identity.
  *
  * Older saves have no climate fields; they load with the defaults (tropical, clear, active, artificial sky on).
  */
 public final class DomeSavedData extends SavedData {
+    public static final int LIMIT = 16;
+    public static final int NAME_LENGTH = 24;
     private static final String DATA_ID = "mantahcorp_climate_domes";
     private static final int DATA_VERSION = 3;
     private static final int MAX_SIZE = 128;
@@ -33,6 +35,7 @@ public final class DomeSavedData extends SavedData {
 
     public static final class Record {
         public final UUID id;
+        public String name;
         public final int x;
         public final int y;
         public final int z;
@@ -50,9 +53,11 @@ public final class DomeSavedData extends SavedData {
         /** Artificial sky: when on, the inside shows a sky with clouds and hides the outside; when off the dome is plain glass. */
         public boolean sky = true;
         public int wind;
+        public int breaches;
 
         public Record(UUID id, int x, int y, int z, int radius, int height, String status) {
             this.id = id;
+            this.name = "Dome " + id.toString().substring(0, 8);
             this.x = x;
             this.y = y;
             this.z = z;
@@ -120,6 +125,10 @@ public final class DomeSavedData extends SavedData {
             int height = Math.max(8, Math.min(radius, entry.getInt("height")));
             Record record = new Record(entry.getUUID("id"), entry.getInt("x"), entry.getInt("y"), entry.getInt("z"),
                     radius, height, entry.getString("status"));
+            if (!entry.getString("name").isBlank()) {
+                String name = entry.getString("name");
+                record.name = name.substring(0, Math.min(NAME_LENGTH, name.length()));
+            }
             record.placed = entry.getInt("placed");
             record.existing = entry.getInt("existing");
             record.skipped = entry.getInt("skipped");
@@ -135,6 +144,7 @@ public final class DomeSavedData extends SavedData {
             if (entry.contains("active")) {
                 record.active = entry.getBoolean("active");
             }
+            record.breaches = Math.max(0, entry.getInt("breaches"));
             record.wind = Math.clamp(entry.getInt("wind"), 0, 360);
             if (entry.contains("sky")) {
                 record.sky = entry.getBoolean("sky");
@@ -151,6 +161,7 @@ public final class DomeSavedData extends SavedData {
         for (Record record : domes) {
             CompoundTag entry = new CompoundTag();
             entry.putUUID("id", record.id);
+            entry.putString("name", record.name);
             entry.putInt("x", record.x);
             entry.putInt("y", record.y);
             entry.putInt("z", record.z);
@@ -168,6 +179,7 @@ public final class DomeSavedData extends SavedData {
             entry.putBoolean("active", record.active);
             entry.putBoolean("sky", record.sky);
             entry.putInt("wind", record.wind);
+            entry.putInt("breaches", record.breaches);
             list.add(entry);
         }
         tag.put("domes", list);

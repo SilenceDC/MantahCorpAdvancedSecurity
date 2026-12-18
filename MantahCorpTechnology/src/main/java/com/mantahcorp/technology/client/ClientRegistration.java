@@ -27,6 +27,7 @@ public final class ClientRegistration {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.BRAD.get(), BradRenderer::new);
         event.registerEntityRenderer(ModEntities.BRAD_X.get(), BradRenderer::new);
         event.registerEntityRenderer(ModEntities.CAPTURE_DRONE.get(), DroneRenderer::new);
     }

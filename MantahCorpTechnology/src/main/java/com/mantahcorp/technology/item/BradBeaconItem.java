@@ -13,18 +13,26 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 public final class BradBeaconItem extends Item {
-    public BradBeaconItem(Properties properties) { super(properties); }
+    private final boolean elite;
+
+    public BradBeaconItem(Properties properties, boolean elite) {
+        super(properties);
+        this.elite = elite;
+    }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel serverLevel) {
             Vec3 spawn = player.position().add(player.getLookAngle().scale(2.2D));
-            BradEntity brad = new BradEntity(ModEntities.BRAD_X.get(), level);
+            BradEntity brad = new BradEntity(elite ? ModEntities.BRAD_X.get() : ModEntities.BRAD.get(), level);
             brad.moveTo(spawn.x, player.getY(), spawn.z, player.getYRot(), 0.0F);
             brad.setOwner(player);
-            serverLevel.addFreshEntity(brad);
-            player.sendSystemMessage(Component.literal("MANTAH CORP: BRAD-X unit deployed. Use the MC Command Tablet to issue orders."));
+            if (!serverLevel.noCollision(brad) || !serverLevel.addFreshEntity(brad)) {
+                player.sendSystemMessage(Component.literal("Clear the area before deploying a BRAD."));
+                return InteractionResultHolder.fail(stack);
+            }
+            player.sendSystemMessage(Component.literal("MANTAH CORP: " + brad.unitName() + " unit deployed. Use the MC Command Tablet to issue orders."));
             if (!player.getAbilities().instabuild) stack.shrink(1);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

@@ -18,7 +18,9 @@ public final class ModItems {
             DeferredRegister.create(BuiltInRegistries.CREATIVE_MODE_TAB, MantahCorpTechnology.MOD_ID);
 
     public static final Supplier<Item> BRAD_BEACON = ITEMS.register("brad_x_deployment_beacon",
-            () -> new BradBeaconItem(new Item.Properties().stacksTo(1)));
+            () -> new BradBeaconItem(new Item.Properties().stacksTo(1), true));
+    public static final Supplier<Item> STANDARD_BEACON = ITEMS.register("brad_deployment_beacon",
+            () -> new BradBeaconItem(new Item.Properties().stacksTo(1), false));
     public static final Supplier<Item> COMMAND_TABLET = ITEMS.register("mc_command_tablet",
             () -> new CommandTabletItem(new Item.Properties().stacksTo(1)));
     public static final Supplier<Item> CONTAINMENT_CONTROLLER = ITEMS.register("containment_controller",
@@ -43,15 +45,29 @@ public final class ModItems {
     public static final Supplier<Item> LINKER = ITEMS.register("console_link",
             () -> new ConsoleLinkItem(new Item.Properties().stacksTo(1)));
 
+    public static final Supplier<Item> FACILITY_PANEL = ITEMS.register("facility_panel",
+            () -> new BlockItem(ModBlocks.FACILITY_PANEL.get(), new Item.Properties()));
+    public static final Supplier<Item> HAZARD_FLOOR = ITEMS.register("hazard_floor",
+            () -> new BlockItem(ModBlocks.HAZARD_FLOOR.get(), new Item.Properties()));
+    public static final Supplier<Item> SERVICE_LIGHT = ITEMS.register("service_light",
+            () -> new BlockItem(ModBlocks.SERVICE_LIGHT.get(), new Item.Properties()));
+    public static final Supplier<Item> BULKHEAD = ITEMS.register("security_bulkhead",
+            () -> new net.minecraft.world.item.DoubleHighBlockItem(ModBlocks.BULKHEAD.get(), new Item.Properties()));
+
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.mantahcorptech.main"))
                     .icon(() -> new ItemStack(COMMAND_TABLET.get()))
                     .displayItems((parameters, output) -> {
+                        output.accept(STANDARD_BEACON.get());
                         output.accept(BRAD_BEACON.get());
                         output.accept(TRACKING_TAG.get());
                         output.accept(EMERGENCY_CONTROL_ITEM.get());
                         output.accept(COMMAND_TABLET.get());
+                        output.accept(FACILITY_PANEL.get());
+                        output.accept(HAZARD_FLOOR.get());
+                        output.accept(SERVICE_LIGHT.get());
+                        output.accept(BULKHEAD.get());
                         output.accept(MONITOR.get());
                         output.accept(KEYBOARD.get());
                         output.accept(LINKER.get());

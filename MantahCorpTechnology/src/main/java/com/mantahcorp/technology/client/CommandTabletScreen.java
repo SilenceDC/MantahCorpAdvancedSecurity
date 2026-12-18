@@ -37,7 +37,7 @@ public final class CommandTabletScreen extends Screen {
     private String unitLabel() {
         BradEntity brad = selectedBrad();
         return brad == null ? "All owned BRADs   /   " + brads.size() + " nearby" :
-                "BRAD #" + selectedId + "   /   " + brad.getOrderName() + "   /   " + brad.getBatteryPercent() + "%";
+                brad.unitName() + " #" + selectedId + "   /   " + brad.getOrderName() + "   /   " + brad.getBatteryPercent() + "%";
     }
 
     private void cycle(int delta) {
@@ -184,8 +184,8 @@ public final class CommandTabletScreen extends Screen {
         g.fill(x,y,x+3,y+28,0xFF58DBE2);
         g.drawString(font, patrol ? "PATROL   /   BRAD #"+selectedId : "MANTAH CORP   /   OPERATIONS", x+11,y+10,0xFFE7F4FA,false);
         if (patrol) return;
-        String hint = brads.isEmpty() ? "Tranq requires a deployed BRAD" :
-                selectedId<0 ? "Tranq uses nearest charged BRAD" : "Tranq uses selected BRAD";
+        String hint = brads.isEmpty() ? "Tranq requires a deployed BRAD-X" :
+                selectedId<0 ? "Tranq uses nearest charged BRAD-X" : "Tranq uses selected BRAD";
         g.drawString(font,hint,x+11,y+61,0xFFFFC56E,false);
         g.drawString(font,"UNIT ORDERS",x+11,y+125,0xFF80D6EC,false);
     }

@@ -20,10 +20,10 @@ public final class DomeNetwork {
     public static DomeSyncPayload build(ServerLevel level) {
         List<DomeSyncPayload.Entry> entries = new ArrayList<>();
         for (DomeSavedData.Record record : DomeSavedData.get(level).getDomes()) {
-            entries.add(new DomeSyncPayload.Entry(record.id, record.x, record.y, record.z,
+            entries.add(new DomeSyncPayload.Entry(record.id, record.name, record.x, record.y, record.z,
                     record.radius, record.height,
                     record.presetEnum().ordinal(), record.weatherEnum().ordinal(),
-                    record.active, record.sky, DomeSavedData.STATUS_READY.equals(record.status), record.wind));
+                    record.active, record.sky, DomeSavedData.STATUS_READY.equals(record.status), record.wind, record.breaches));
         }
         return new DomeSyncPayload(entries);
     }

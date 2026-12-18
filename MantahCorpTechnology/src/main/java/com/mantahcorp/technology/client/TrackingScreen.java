@@ -1,6 +1,8 @@
 package com.mantahcorp.technology.client;
 
 import com.mantahcorp.technology.item.TrackingTagItem;
+import com.mantahcorp.technology.entity.BradEntity;
+import com.mantahcorp.technology.entity.CaptureDroneEntity;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,6 +22,7 @@ public final class TrackingScreen extends Screen {
     private int left;
     private int top;
     private int refreshTicks;
+    private boolean fleet;
 
     public TrackingScreen() { this(null); }
     public TrackingScreen(Screen parent) {
@@ -37,6 +40,10 @@ public final class TrackingScreen extends Screen {
         refreshTargets();
         addRenderableWidget(Button.builder(Component.literal("Refresh"), b -> refreshTargets())
                 .bounds(left+10,top+panelH-28,76,20).build(ConsoleButton::new));
+        addRenderableWidget(Button.builder(Component.literal(fleet ? "Show collars" : "Show fleet"), b -> {
+            fleet = !fleet;
+            rebuildWidgets();
+        }).bounds(left+90,top+panelH-28,84,20).build(ConsoleButton::new));
         addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose())
                 .bounds(left+panelW-86,top+panelH-28,76,20).build(ConsoleButton::new));
     }
@@ -47,7 +54,12 @@ public final class TrackingScreen extends Screen {
         var player = minecraft.player;
         AABB range = new AABB(player.blockPosition()).inflate(96.0D, 64.0D, 96.0D);
         tracked.addAll(minecraft.level.getEntitiesOfClass(LivingEntity.class, range, entity -> {
-            if (!entity.isAlive() || entity.getCustomName() == null) return false;
+            if (!entity.isAlive()) return false;
+            if (fleet) {
+                if (entity instanceof BradEntity brad) return brad.isOwnedBy(player);
+                return entity instanceof CaptureDroneEntity drone && player.getUUID().equals(drone.getOwnerUuid());
+            }
+            if (entity.getCustomName() == null) return false;
             return entity.getCustomName().getString().startsWith(TrackingTagItem.MARKER + "|");
         }));
         tracked.sort(Comparator.comparingDouble(player::distanceToSqr));
@@ -77,19 +89,20 @@ public final class TrackingScreen extends Screen {
         }
         g.fill(cx-2,cy-2,cx+3,cy+3,0xFF52E4FA);
         int x=cx+radius+10;
-        g.drawString(font,"COLLARS   /   "+tracked.size(),x,top+39,0xFFFFB562,false);
-        if (tracked.isEmpty()) g.drawString(font,"No tags in range",x,top+60,0xFFB8C6CE,false);
+        g.drawString(font,(fleet ? "YOUR FLEET   /   " : "COLLARS   /   ")+tracked.size(),x,top+39,0xFFFFB562,false);
+        if (tracked.isEmpty()) g.drawString(font,fleet ? "No owned units in range" : "No tags in range",x,top+60,0xFFB8C6CE,false);
         var player=minecraft.player;
         int row=0;
         for(var e:tracked) {
-            if(e.getCustomName()==null || !e.isAlive()) continue;
+            if(!e.isAlive() || (!fleet && e.getCustomName()==null)) continue;
             int px=cx+(int)Math.round((e.getX()-player.getX())*radius/96);
             int py=cy+(int)Math.round((e.getZ()-player.getZ())*radius/96);
             if(Math.abs(px-cx)>radius || Math.abs(py-cy)>radius) continue;
-            g.fill(px-2,py-2,px+3,py+3,0xFFFF9646);
+            g.fill(px-2,py-2,px+3,py+3,e instanceof BradEntity ? 0xFF71E0B2 : e instanceof CaptureDroneEntity ? 0xFFCEADFF : 0xFFFF9646);
             int y=top+56+row*25;
             if(y+21>top+panelH-30) continue;
-            String name=TrackingTagItem.displayName(e.getCustomName().getString());
+            String name = fleet ? e.getName().getString() : TrackingTagItem.displayName(e.getCustomName().getString());
+            if (e instanceof BradEntity brad) name += "  " + brad.getBatteryPercent() + "%";
             g.drawString(font,font.plainSubstrByWidth(name,left+panelW-x-6),x,y,0xFFE7F4FA,false);
             g.drawString(font,font.plainSubstrByWidth((int)player.distanceTo(e)+"m   "+e.blockPosition().toShortString(),
                     left+panelW-x-6),x,y+10,0xFF86AABD,false);

@@ -14,32 +14,39 @@ import java.util.List;
 /** Which dinosaurs the player has chosen to watch on the dome sky. Client only, at most three. */
 public final class DomeObservation {
     public static final int MAX = 3;
-    private static final List<Integer> SELECTED = new ArrayList<>();
+    private static final java.util.Map<java.util.UUID, List<Integer>> ROSTERS = new java.util.HashMap<>();
+
+    public static List<Integer> selected(java.util.UUID dome) {
+        return ROSTERS.computeIfAbsent(dome, key -> new ArrayList<>());
+    }
+
+    public static boolean toggle(java.util.UUID dome, int entityId) {
+        var roster = selected(dome);
+        if (roster.remove(Integer.valueOf(entityId))) return true;
+        if (roster.size() >= MAX) return false;
+        roster.add(entityId);
+        return true;
+    }
 
     private DomeObservation() {}
 
     public static List<Integer> selected() {
-        return SELECTED;
+        var current = ClientDomeState.currentDome();
+        return current == null ? List.of() : selected(current.id());
     }
 
     public static boolean isSelected(int entityId) {
-        return SELECTED.contains(entityId);
+        return selected().contains(entityId);
     }
 
     /** Adds or removes. Returns false if the list is full and the dinosaur could not be added. */
     public static boolean toggle(int entityId) {
-        if (SELECTED.remove(Integer.valueOf(entityId))) {
-            return true;
-        }
-        if (SELECTED.size() >= MAX) {
-            return false;
-        }
-        SELECTED.add(entityId);
-        return true;
+        var current = ClientDomeState.currentDome();
+        return current != null && toggle(current.id(), entityId);
     }
 
     public static void clear() {
-        SELECTED.clear();
+        ROSTERS.clear();
     }
 
     /** Loaded dinosaurs inside the dome, nearest to the reference point first. */

@@ -35,6 +35,21 @@ public final class ClimateControlScreen extends Screen {
     private int togglesLabelY;
     private int observeLabelY;
     private int page;
+    private java.util.UUID selectedId;
+
+    private ClientDomeState.ClientDome selectedDome() {
+        var domes = ClientDomeState.domes();
+        return domes.stream().filter(d -> d.id().equals(selectedId)).findFirst()
+                .orElseGet(() -> domes.isEmpty() ? null : domes.getFirst());
+    }
+
+    private void nextDome() {
+        var domes = ClientDomeState.domes();
+        if (domes.isEmpty()) return;
+        selectedId = domes.get((domes.indexOf(selectedDome()) + 1) % domes.size()).id();
+        page = 0;
+        rebuild();
+    }
     private String notice = "";
 
     public ClimateControlScreen(Screen parent) {
@@ -53,7 +68,10 @@ public final class ClimateControlScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("\u00d7"), b -> onClose())
                 .bounds(left + panelW - 25, top + 7, 18, 18).build(ConsoleButton::new));
 
-        ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
+        ClientDomeState.ClientDome dome = selectedDome();
+        if (dome != null && ClientDomeState.domes().size() > 1) {
+            flow(left + panelW - 95, top + 29, "Next dome", this::nextDome);
+        }
         int y = top + 58;
         if (dome != null && dome.ready()) {
             climateLabelY = y - 12;
@@ -118,11 +136,11 @@ public final class ClimateControlScreen extends Screen {
             for (int i = 0; i < Math.min(rows, candidates.size()); i++) {
                 LivingEntity entity = candidates.get(i);
                 final int id = entity.getId();
-                boolean picked = DomeObservation.isSelected(id);
+                boolean picked = DomeObservation.selected(dome.id()).contains(id);
                 int distance = (int) Math.round(entity.position().distanceTo(here));
                 String label = (picked ? "[x] " : "[  ] ") + DomeObservation.displayName(entity) + "   " + distance + " m";
                 addRenderableWidget(Button.builder(Component.literal(label), b -> {
-                    if (!DomeObservation.toggle(id)) {
+                    if (!DomeObservation.toggle(dome.id(), id)) {
                         notice = "Untick a dinosaur first.";
                     } else {
                         notice = "";
@@ -134,7 +152,7 @@ public final class ClimateControlScreen extends Screen {
 
         int bx = left + 10;
         bx = flow(bx, bottomY, "Clear selection", () -> {
-            DomeObservation.clear();
+            if (dome != null) DomeObservation.selected(dome.id()).clear();
             notice = "";
             rebuild();
         });
@@ -161,7 +179,9 @@ public final class ClimateControlScreen extends Screen {
 
     private void run(String command) {
         if (this.minecraft != null && this.minecraft.player != null) {
-            this.minecraft.player.connection.sendCommand("mctech " + command);
+            var dome = selectedDome();
+            if (dome != null) this.minecraft.player.connection.sendCommand(
+                    "mctech dome at " + dome.id() + " " + command.substring("dome ".length()));
         }
     }
 
@@ -187,14 +207,13 @@ public final class ClimateControlScreen extends Screen {
         graphics.fill(left, top, left + panelW, top + 30, 0xFF203746);
         graphics.drawString(this.font, "MANTAH CORP  //  DOME CLIMATE CONTROL", left + 12, top + 11, 0xFFE7F4FA, false);
 
-        ClientDomeState.ClientDome dome = ClientDomeState.firstSynced();
+        ClientDomeState.ClientDome dome = selectedDome();
         if (dome == null) {
             graphics.drawString(this.font, "No dome has been built in this dimension.", left + 10, top + 36, 0xFFFFC56E, false);
             graphics.drawString(this.font, "An operator can build one with /mctech dome build.", left + 10, top + 48, 0xFFB8C6CE, false);
         } else {
             String status = dome.ready() ? "READY" : "BUILDING";
-            graphics.drawString(this.font, "Dome radius " + (int) dome.shape().radius() + ", height " + (int) dome.shape().height()
-                    + "   Status: " + status, left + 10, top + 36, 0xFFE7F4FA, false);
+            graphics.drawString(this.font, this.font.plainSubstrByWidth(dome.name() + "  /  " + status + "  /  Alerts " + dome.breaches(), Math.max(50, panelW - 112)), left + 10, top + 36, 0xFFE7F4FA, false);
             if (!dome.ready()) {
                 graphics.drawString(this.font, "Controls unlock when the dome is finished.", left + 10, top + 48, 0xFFFFC56E, false);
             }
@@ -204,7 +223,7 @@ public final class ClimateControlScreen extends Screen {
             graphics.drawString(this.font, liveAvailable ? "WEATHER   /   Live follows Advanced Weather" : "WEATHER   /   Advanced Weather offline", left + 10, weatherLabelY, 0xFF8FD3E8, false);
             graphics.drawString(this.font, "PANELS   /   Glass lets you see outside", left + 10, togglesLabelY, 0xFF8FD3E8, false);
         }
-        graphics.drawString(this.font, "NORTH SKY SCREEN  (" + DomeObservation.selected().size() + "/" + DomeObservation.MAX
+        graphics.drawString(this.font, "NORTH SKY SCREEN  (" + (dome == null ? 0 : DomeObservation.selected(dome.id()).size()) + "/" + DomeObservation.MAX
                 + ")   Select dinosaurs", left + 10, observeLabelY, 0xFF8FD3E8, false);
         if (!notice.isEmpty()) {
             graphics.drawString(this.font, notice, left + panelW - 134, top + 36, 0xFFFFC56E, false);

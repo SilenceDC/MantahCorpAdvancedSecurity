@@ -39,6 +39,12 @@ public final class StationScreen extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private List<LivingEntity> targets = List.of();
     private int slot, page, ticks, units, drones;
+    private int domeIndex;
+
+    private ClientDomeState.ClientDome selectedDome() {
+        var domes = ClientDomeState.domes();
+        return domes.isEmpty() ? null : domes.get(Math.floorMod(domeIndex, domes.size()));
+    }
     private String mode = "dispatch", status = "Select a squad and order";
     private Matrix4f clip;
     private float u,v;
@@ -198,7 +204,8 @@ public final class StationScreen extends Screen {
             }
             c.text("BRAD  /  "+units+" local",6,46,DIM);
             c.text("AIR  /  "+drones+" local",130,46,DIM);
-            key(c,"Launch BRAD",6,58,120,false,()->send("launch",0));
+            key(c,"Launch BRAD",6,58,59,false,()->send("launch_standard",0));
+            key(c,"BRAD-X",67,58,59,false,()->send("launch",0));
             key(c,"Tranq dinosaur",6,77,120,false,()->pick("tranq"));
             key(c,"Follow",6,96,59,false,()->send("follow",0));
             key(c,"Hold",67,96,59,false,()->send("hold",0));
@@ -209,10 +216,17 @@ public final class StationScreen extends Screen {
             key(c,"Dome climate",130,116,120,false,()->mode="climate");
             c.text(status,7,140,AMBER);
         } else if (mode.equals("climate")) {
-            var dome=ClientDomeState.firstSynced();
-            if (dome==null || !dome.ready()) c.text("No completed dome",8,35,AMBER);
+            var dome=selectedDome();
+            if (dome==null || !dome.ready()) {
+                c.text(dome == null ? "No registered domes" : "Dome work in progress",8,48,AMBER);
+                if (ClientDomeState.domes().size() > 1) key(c,"Next dome",174,22,76,false,()->domeIndex++);
+            }
             else {
-                c.text("CLIMATE   /   "+dome.preset().id+"   /   "+dome.weather().id,6,28,CYAN);
+                c.text(font.plainSubstrByWidth(dome.name(), 98),6,27,CYAN);
+                c.text("Alerts " + dome.breaches(),110,27,dome.breaches() > 0 ? AMBER : DIM);
+                if (ClientDomeState.domes().size() > 1) {
+                    key(c,"Next dome",174,22,76,false,()->domeIndex++);
+                }
                 String[] presets={"tropical","rainforest","desert","arctic"};
                 String[] weather={"clear","rain","storm","live"};
                 for(int i=0;i<4;i++) {
@@ -236,11 +250,12 @@ public final class StationScreen extends Screen {
                         +(int)minecraft.player.distanceTo(target)+"m";
                 key(c,name,6,y,122,false,()->{
                     if (mode.equals("telemetry")) {
-                        var dome = ClientDomeState.firstSynced();
+                        var dome = ClientDomeState.domes().stream().filter(d -> d.ready()
+                                && d.shape().contains(target.getX(), target.getY(), target.getZ())).findFirst().orElse(null);
                         if (dome == null || !dome.ready()
                                 || !dome.shape().contains(target.getX(), target.getY(), target.getZ())) {
                             status = "Animal is outside the dome";
-                        } else if (!DomeObservation.toggle(target.getId())) {
+                        } else if (!DomeObservation.toggle(dome.id(), target.getId())) {
                             status = "Sky display full";
                         } else {
                             status = "Sky roster updated";
@@ -261,5 +276,8 @@ public final class StationScreen extends Screen {
     }
 
     private void back(Canvas c) { key(c,"Back",6,134,79,false,()->mode="dispatch"); }
-    private void dome(String action) { minecraft.player.connection.sendCommand("mctech dome "+action); }
+    private void dome(String action) {
+        var dome = selectedDome();
+        if (dome != null) minecraft.player.connection.sendCommand("mctech dome at " + dome.id() + " " + action);
+    }
 }

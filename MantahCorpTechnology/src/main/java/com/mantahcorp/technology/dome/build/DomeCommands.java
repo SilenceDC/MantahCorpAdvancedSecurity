@@ -6,6 +6,8 @@ import com.mantahcorp.technology.dome.climate.ClimatePreset;
 import com.mantahcorp.technology.dome.climate.WeatherMode;
 import com.mantahcorp.technology.network.DomeNetwork;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.arguments.UuidArgument;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -48,8 +50,7 @@ public final class DomeCommands {
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("mctech")
-                .then(Commands.literal("dome")
+        var root = Commands.literal("dome")
                         .then(Commands.literal("build")
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> build(context.getSource(), 32, 24))
@@ -62,34 +63,84 @@ public final class DomeCommands {
                                                 .executes(context -> build(context.getSource(),
                                                         IntegerArgumentType.getInteger(context, "radius"),
                                                         IntegerArgumentType.getInteger(context, "height"))))))
-                        .then(Commands.literal("status").executes(context -> status(context.getSource())))
+                        .then(Commands.literal("status").executes(context -> status(context.getSource())));
+        var explicit = Commands.argument("id", UuidArgument.uuid())
+                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                        DomeSavedData.get(context.getSource().getLevel()).getDomes().stream().map(d -> d.id.toString()), builder));
+        addControls(root);
+        addControls(explicit);
+        root.then(Commands.literal("at").then(explicit));
+        event.getDispatcher().register(Commands.literal("mctech").then(root));
+    }
+
+    private static void addControls(com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> branch) {
+        branch
                         .then(Commands.literal("resume")
                                 .requires(source -> source.hasPermission(2))
-                                .executes(context -> resume(context.getSource())))
+                                .executes(context -> resume(context.getSource(), target(context))))
                         .then(Commands.literal("remove")
                                 .requires(source -> source.hasPermission(2))
-                                .executes(context -> remove(context.getSource())))
+                                .executes(context -> remove(context.getSource(), target(context))))
                         .then(Commands.literal("climate")
                                 .then(Commands.argument("preset", StringArgumentType.word())
                                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(ClimatePreset.names(), builder))
-                                        .executes(context -> setClimate(context.getSource(),
+                                        .executes(context -> setClimate(context.getSource(), target(context),
                                                 StringArgumentType.getString(context, "preset")))))
                         .then(Commands.literal("weather")
                                 .then(Commands.argument("mode", StringArgumentType.word())
                                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(WeatherMode.names(), builder))
-                                        .executes(context -> setWeather(context.getSource(),
+                                        .executes(context -> setWeather(context.getSource(), target(context),
                                                 StringArgumentType.getString(context, "mode")))))
                         .then(Commands.literal("active")
                                 .then(Commands.argument("enabled", BoolArgumentType.bool())
-                                        .executes(context -> setActive(context.getSource(),
+                                        .executes(context -> setActive(context.getSource(), target(context),
                                                 BoolArgumentType.getBool(context, "enabled")))))
                         .then(Commands.literal("wind")
                                 .then(Commands.argument("degrees", IntegerArgumentType.integer(0, 360))
-                                        .executes(c -> setWind(c.getSource(), IntegerArgumentType.getInteger(c, "degrees")))))
+                                        .executes(c -> setWind(c.getSource(), target(c), IntegerArgumentType.getInteger(c, "degrees")))))
                         .then(Commands.literal("sky")
                                 .then(Commands.argument("enabled", BoolArgumentType.bool())
-                                        .executes(context -> setSky(context.getSource(),
-                                                BoolArgumentType.getBool(context, "enabled")))))));
+                                        .executes(context -> setSky(context.getSource(), target(context),
+                                                BoolArgumentType.getBool(context, "enabled")))))
+                        .then(Commands.literal("name").then(Commands.argument("name", StringArgumentType.greedyString())
+                                .executes(c -> rename(c.getSource(), target(c), StringArgumentType.getString(c, "name")))));
+    }
+
+    private static DomeSavedData.Record target(CommandContext<CommandSourceStack> context) {
+        var source = context.getSource();
+        var data = DomeSavedData.get(source.getLevel());
+        DomeSavedData.Record record;
+        if (context.getNodes().stream().anyMatch(node -> node.getNode().getName().equals("id"))) {
+            record = data.find(UuidArgument.getUuid(context, "id"));
+        } else {
+            var pos = source.getPosition();
+            record = data.getDomes().stream()
+                    .min(java.util.Comparator.<DomeSavedData.Record, Boolean>comparing(d ->
+                            !new com.mantahcorp.technology.dome.DomeShape(d.x + .5, d.y, d.z + .5, d.radius, d.height)
+                                    .contains(pos.x, pos.y, pos.z))
+                            .thenComparingDouble(d -> pos.distanceToSqr(d.x + .5, d.y, d.z + .5)))
+                    .orElse(null);
+        }
+        if (record == null) source.sendFailure(Component.literal("Dome not found in this dimension."));
+        return record;
+    }
+
+    private static int rename(CommandSourceStack source, DomeSavedData.Record record, String value) {
+        if (record == null) return 0;
+        if (!canControl(source, record)) {
+            source.sendFailure(Component.literal("Only the dome owner or an operator can rename it."));
+            return 0;
+        }
+        String name = value.strip();
+        if (name.isEmpty() || name.length() > DomeSavedData.NAME_LENGTH || name.chars().anyMatch(Character::isISOControl)) {
+            source.sendFailure(Component.literal("Use a dome name with 1 to 24 characters."));
+            return 0;
+        }
+        record.name = name;
+        DomeSavedData.get(source.getLevel()).touch();
+        DomeNetwork.broadcast(source.getLevel());
+        source.sendSuccess(() -> Component.literal("Dome named " + name), false);
+        return 1;
     }
 
     private static boolean canControl(CommandSourceStack source, DomeSavedData.Record record) {
@@ -100,13 +151,8 @@ public final class DomeCommands {
                 && player.getUUID().equals(record.owner);
     }
 
-    private static DomeSavedData.Record controllable(CommandSourceStack source) {
-        DomeSavedData data = DomeSavedData.get(source.getLevel());
-        if (data.getDomes().isEmpty()) {
-            source.sendFailure(Component.literal("There is no dome in this world."));
-            return null;
-        }
-        DomeSavedData.Record record = data.getDomes().get(0);
+    private static DomeSavedData.Record controllable(CommandSourceStack source, DomeSavedData.Record record) {
+        if (record == null) return null;
         if (!DomeSavedData.STATUS_READY.equals(record.status)) {
             source.sendFailure(Component.literal("The dome is not finished yet (status " + record.status + ")."));
             return null;
@@ -118,13 +164,13 @@ public final class DomeCommands {
         return record;
     }
 
-    private static int setClimate(CommandSourceStack source, String name) {
+    private static int setClimate(CommandSourceStack source, DomeSavedData.Record record, String name) {
         ClimatePreset preset = ClimatePreset.byName(name);
         if (preset == null) {
             source.sendFailure(Component.literal("Unknown climate '" + name + "'. Available: " + String.join(", ", ClimatePreset.names())));
             return 0;
         }
-        DomeSavedData.Record record = controllable(source);
+        record = controllable(source, record);
         if (record == null) {
             return 0;
         }
@@ -135,13 +181,13 @@ public final class DomeCommands {
         return 1;
     }
 
-    private static int setWeather(CommandSourceStack source, String name) {
+    private static int setWeather(CommandSourceStack source, DomeSavedData.Record record, String name) {
         WeatherMode mode = WeatherMode.byName(name);
         if (mode == null) {
             source.sendFailure(Component.literal("Unknown weather '" + name + "'. Available: " + String.join(", ", WeatherMode.names())));
             return 0;
         }
-        DomeSavedData.Record record = controllable(source);
+        record = controllable(source, record);
         if (record == null) {
             return 0;
         }
@@ -152,8 +198,8 @@ public final class DomeCommands {
         return 1;
     }
 
-    private static int setActive(CommandSourceStack source, boolean enabled) {
-        DomeSavedData.Record record = controllable(source);
+    private static int setActive(CommandSourceStack source, DomeSavedData.Record record, boolean enabled) {
+        record = controllable(source, record);
         if (record == null) {
             return 0;
         }
@@ -164,8 +210,8 @@ public final class DomeCommands {
         return 1;
     }
 
-    private static int setWind(CommandSourceStack source, int degrees) {
-        DomeSavedData.Record record = controllable(source);
+    private static int setWind(CommandSourceStack source, DomeSavedData.Record record, int degrees) {
+        record = controllable(source, record);
         if (record == null) return 0;
         record.wind = degrees;
         DomeSavedData.get(source.getLevel()).touch();
@@ -174,8 +220,8 @@ public final class DomeCommands {
         return 1;
     }
 
-    private static int setSky(CommandSourceStack source, boolean enabled) {
-        DomeSavedData.Record record = controllable(source);
+    private static int setSky(CommandSourceStack source, DomeSavedData.Record record, boolean enabled) {
+        record = controllable(source, record);
         if (record == null) {
             return 0;
         }
@@ -200,8 +246,8 @@ public final class DomeCommands {
             return 0;
         }
         DomeSavedData data = DomeSavedData.get(level);
-        if (!data.getDomes().isEmpty()) {
-            source.sendFailure(Component.literal("A dome already exists in this world (limit is one). Use /mctech dome status, or /mctech dome remove first."));
+        if (data.getDomes().size() >= DomeSavedData.LIMIT) {
+            source.sendFailure(Component.literal("The 16-dome limit has been reached."));
             return 0;
         }
         if (DomeManager.job() != null) {
@@ -213,7 +259,18 @@ public final class DomeCommands {
             source.sendFailure(Component.literal("There is not enough build height above you for a dome that tall."));
             return 0;
         }
+        for (var existing : data.getDomes()) {
+            double required = radius + existing.radius + 2.0;
+            double dx = (double)centre.getX() - existing.x;
+            double dz = (double)centre.getZ() - existing.z;
+            if (dx * dx + dz * dz < required * required) {
+                source.sendFailure(Component.literal("Move farther from " + existing.name
+                        + ". Dome footprints need at least two blocks between shells."));
+                return 0;
+            }
+        }
         DomeSavedData.Record record = data.add(centre.getX(), centre.getY(), centre.getZ(), radius, height, player.getUUID());
+        DomeNetwork.broadcast(level);
         DomeManager.start(new DomeBuildJob(level.dimension(), centre, radius, height,
                 DomeBuildJob.Mode.BUILD, record.id, player.getUUID()));
         source.sendSuccess(() -> Component.literal("Building a dome of radius " + radius + " and height " + height
@@ -235,28 +292,24 @@ public final class DomeCommands {
             String progress = job != null && job.domeId().equals(record.id)
                     ? " Job running: " + job.percent() + "%" + (job.waitingForChunk() ? " (paused, waiting for chunks)" : "") + "."
                     : "";
-            source.sendSuccess(() -> Component.literal("Dome at " + record.x + ", " + record.y + ", " + record.z
+            source.sendSuccess(() -> Component.literal(record.name + " [" + record.id + "] at " + record.x + ", " + record.y + ", " + record.z
                     + " radius " + record.radius + " height " + record.height + ". Status: " + record.status + "."
                     + " Climate " + record.presetEnum().id + ", weather " + record.weatherEnum().id
                     + ", " + (record.active ? "ON" : "OFF") + ", artificial sky " + (record.sky ? "ON" : "OFF") + "."
-                    + " Placed " + record.placed + ", blocked positions " + record.skipped + "." + progress), false);
+                    + " Breaches " + record.breaches + ". Placed " + record.placed + ", blocked positions " + record.skipped + "." + progress), false);
         }
         return 1;
     }
 
-    private static int resume(CommandSourceStack source) throws CommandSyntaxException {
+    private static int resume(CommandSourceStack source, DomeSavedData.Record record) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
         DomeSavedData data = DomeSavedData.get(level);
-        if (data.getDomes().isEmpty()) {
-            source.sendFailure(Component.literal("There is no dome to resume."));
-            return 0;
-        }
+        if (record == null) return 0;
         if (DomeManager.job() != null) {
             source.sendFailure(Component.literal("A dome job is already running."));
             return 0;
         }
-        DomeSavedData.Record record = data.getDomes().get(0);
         record.status = DomeSavedData.STATUS_BUILDING;
         data.touch();
         DomeNetwork.broadcast(level);
@@ -266,19 +319,15 @@ public final class DomeCommands {
         return 1;
     }
 
-    private static int remove(CommandSourceStack source) throws CommandSyntaxException {
+    private static int remove(CommandSourceStack source, DomeSavedData.Record record) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
         DomeSavedData data = DomeSavedData.get(level);
-        if (data.getDomes().isEmpty()) {
-            source.sendFailure(Component.literal("There is no dome to remove."));
-            return 0;
-        }
+        if (record == null) return 0;
         if (DomeManager.job() != null) {
             source.sendFailure(Component.literal("A dome job is already running."));
             return 0;
         }
-        DomeSavedData.Record record = data.getDomes().get(0);
         record.status = DomeSavedData.STATUS_REMOVING;
         data.touch();
         DomeNetwork.broadcast(level);

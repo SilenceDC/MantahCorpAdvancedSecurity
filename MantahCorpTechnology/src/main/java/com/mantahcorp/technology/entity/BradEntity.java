@@ -118,7 +118,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     public void setOwner(Player player) {
         this.ownerUuid = player.getUUID();
         this.entityData.set(SYNC_OWNER, this.ownerUuid.toString());
-        this.setCustomName(Component.literal("BRAD-X"));
+        this.setCustomName(Component.literal(unitName()));
         this.setCustomNameVisible(true);
     }
 
@@ -254,10 +254,18 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             serverLevel.sendParticles(ParticleTypes.END_ROD,
                     target.getX(), target.getEyeY(), target.getZ(), 16, 0.35, 0.25, 0.35, 0.025);
         }
-        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // BRAD-X SCAN] " + JurassicRebornBridge.scanReport(target)));
+        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // " + unitName() + " SCAN] " + JurassicRebornBridge.scanReport(target)));
     }
 
+    public boolean isElite() { return getType() == ModEntities.BRAD_X.get(); }
+
+    public String unitName() { return isElite() ? "BRAD-X" : "BRAD"; }
+
     public void commandSleep(LivingEntity target, Player issuer) {
+        if (!isElite()) {
+            issuer.sendSystemMessage(Component.literal("Standard BRADs scan dinosaurs. Select a BRAD-X for tranquilization."));
+            return;
+        }
         if (!JurassicRebornBridge.isDinosaur(target)) {
             issuer.sendSystemMessage(Component.literal("BRAD-X: No compatible dinosaur target."));
             return;

@@ -21,11 +21,11 @@ import java.util.UUID;
  * hook returns immediately. With a weight of 0 (outside, above or below a dome) vanilla is untouched.
  */
 public final class ClientDomeState {
-    public record ClientDome(UUID id, DomeShape shape, ClimatePreset preset, WeatherMode weather,
-                             boolean active, boolean ready, boolean sky, int wind) {
+    public record ClientDome(UUID id, String name, DomeShape shape, ClimatePreset preset, WeatherMode weather,
+                             boolean active, boolean ready, boolean sky, int wind, int breaches) {
         /** Convenience for the debug command: artificial sky on. */
         public ClientDome(UUID id, DomeShape shape, ClimatePreset preset, WeatherMode weather, boolean active, boolean ready) {
-            this(id, shape, preset, weather, active, ready, true, 0);
+            this(id, "Test dome", shape, preset, weather, active, ready, true, 0, 0);
         }
     }
 
@@ -58,10 +58,10 @@ public final class ClientDomeState {
             liveSource = source;
             nextSample = now + 1000;
             AdvancedWeatherBridge sample = AdvancedWeatherBridge.sample(source.preset());
-            liveResult = new ClientDome(source.id(), source.shape(),
+            liveResult = new ClientDome(source.id(), source.name(), source.shape(),
                     sample == null ? source.preset() : sample.climate(),
                     sample == null ? WeatherMode.CLEAR : sample.weather(),
-                    source.active(), source.ready(), source.sky(), source.wind());
+                    source.active(), source.ready(), source.sky(), source.wind(), source.breaches());
         }
         return liveResult;
     }
@@ -80,8 +80,8 @@ public final class ClientDomeState {
         List<ClientDome> list = new ArrayList<>();
         for (DomeSyncPayload.Entry entry : payload.domes()) {
             DomeShape shape = new DomeShape(entry.x() + 0.5, entry.y(), entry.z() + 0.5, entry.radius(), entry.height());
-            list.add(new ClientDome(entry.id(), shape, ClimatePreset.byOrdinal(entry.preset()),
-                    WeatherMode.byOrdinal(entry.weather()), entry.active(), entry.ready(), entry.sky(), entry.wind()));
+            list.add(new ClientDome(entry.id(), entry.name(), shape, ClimatePreset.byOrdinal(entry.preset()),
+                    WeatherMode.byOrdinal(entry.weather()), entry.active(), entry.ready(), entry.sky(), entry.wind(), entry.breaches()));
         }
         synced = list;
         syncVersion++;
@@ -93,6 +93,8 @@ public final class ClientDomeState {
     public static int syncVersion() {
         return syncVersion;
     }
+
+    public static List<ClientDome> domes() { return List.copyOf(synced); }
 
     public static ClientDome firstSynced() {
         return synced.isEmpty() ? null : synced.get(0);
@@ -167,6 +169,7 @@ public final class ClientDomeState {
         }
         lastTarget = bestTarget;
         if (best != null) {
+            if (current != null && !current.id().equals(best.id())) reset();
             current = resolve(best);
         }
 

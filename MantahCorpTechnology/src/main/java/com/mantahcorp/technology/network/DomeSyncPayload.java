@@ -16,8 +16,8 @@ import java.util.UUID;
  * transitions) from this, so there are no per-tick packets.
  */
 public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload {
-    public record Entry(UUID id, int x, int y, int z, int radius, int height,
-                        int preset, int weather, boolean active, boolean sky, boolean ready, int wind) {}
+    public record Entry(UUID id, String name, int x, int y, int z, int radius, int height,
+                        int preset, int weather, boolean active, boolean sky, boolean ready, int wind, int breaches) {}
 
     public static final Type<DomeSyncPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MantahCorpTechnology.MOD_ID, "dome_sync"));
@@ -29,6 +29,7 @@ public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload 
         buf.writeVarInt(payload.domes.size());
         for (Entry entry : payload.domes) {
             buf.writeUUID(entry.id());
+            buf.writeUtf(entry.name(), 24);
             buf.writeInt(entry.x());
             buf.writeInt(entry.y());
             buf.writeInt(entry.z());
@@ -40,6 +41,7 @@ public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload 
             buf.writeBoolean(entry.sky());
             buf.writeBoolean(entry.ready());
             buf.writeVarInt(entry.wind());
+            buf.writeVarInt(entry.breaches());
         }
     }
 
@@ -47,9 +49,9 @@ public record DomeSyncPayload(List<Entry> domes) implements CustomPacketPayload 
         int count = Math.min(16, buf.readVarInt());
         List<Entry> entries = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            entries.add(new Entry(buf.readUUID(), buf.readInt(), buf.readInt(), buf.readInt(),
+            entries.add(new Entry(buf.readUUID(), buf.readUtf(24), buf.readInt(), buf.readInt(), buf.readInt(),
                     buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
+                    buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt()));
         }
         return new DomeSyncPayload(entries);
     }

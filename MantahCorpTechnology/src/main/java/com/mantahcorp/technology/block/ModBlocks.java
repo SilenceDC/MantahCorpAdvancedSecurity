@@ -45,6 +45,17 @@ public final class ModBlocks {
                     .strength(4.0F, 12.0F)
                     .sound(SoundType.METAL)));
 
+    public static final Supplier<Block> FACILITY_PANEL = BLOCKS.register("facility_panel",
+            () -> new Block(BlockBehaviour.Properties.of().strength(4, 8).sound(SoundType.METAL)));
+    public static final Supplier<Block> HAZARD_FLOOR = BLOCKS.register("hazard_floor",
+            () -> new Block(BlockBehaviour.Properties.of().strength(3, 6).sound(SoundType.METAL)));
+    public static final Supplier<Block> SERVICE_LIGHT = BLOCKS.register("service_light",
+            () -> new Block(BlockBehaviour.Properties.of().strength(2).sound(SoundType.GLASS).lightLevel(state -> 14)));
+    public static final Supplier<Block> BULKHEAD = BLOCKS.register("security_bulkhead",
+            () -> new net.minecraft.world.level.block.DoorBlock(
+                    net.minecraft.world.level.block.state.properties.BlockSetType.IRON,
+                    BlockBehaviour.Properties.of().strength(5, 12).sound(SoundType.METAL).noOcclusion()));
+
     public static final Supplier<Block> MONITOR = BLOCKS.register("operations_monitor",
             () -> new MonitorBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL)
                     .noOcclusion().lightLevel(state -> 6)));

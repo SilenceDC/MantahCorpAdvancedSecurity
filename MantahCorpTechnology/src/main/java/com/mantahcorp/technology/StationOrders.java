@@ -50,12 +50,13 @@ public final class StationOrders {
         var drones = level.getEntitiesOfClass(CaptureDroneEntity.class, area,
                 d -> player.getUUID().equals(d.getOwnerUuid()) && squad.equals(d.getPersistentData().getString("MCSquad")));
         switch (order) {
-            case "launch" -> {
+            case "launch", "launch_standard" -> {
+                boolean elite = order.equals("launch");
                 if (!brads.isEmpty()) return reply(player, squad + " already has a local BRAD.");
-                ItemStack beacon = player.getInventory().items.stream().filter(s -> s.is(ModItems.BRAD_BEACON.get()))
+                ItemStack beacon = player.getInventory().items.stream().filter(s -> s.is(elite ? ModItems.BRAD_BEACON.get() : ModItems.STANDARD_BEACON.get()))
                         .findFirst().orElse(ItemStack.EMPTY);
-                if (!player.isCreative() && beacon.isEmpty()) return reply(player, "Load one BRAD beacon in your inventory.");
-                var unit = new BradEntity(ModEntities.BRAD_X.get(), level);
+                if (!player.isCreative() && beacon.isEmpty()) return reply(player, elite ? "Load a BRAD-X beacon." : "Load a standard BRAD beacon.");
+                var unit = new BradEntity(elite ? ModEntities.BRAD_X.get() : ModEntities.BRAD.get(), level);
                 for (BlockPos p : BlockPos.betweenClosed(console.offset(-3,-1,-3),console.offset(3,1,3))) {
                     if (!level.hasChunkAt(p) || !level.getWorldBorder().isWithinBounds(p)
                             || !level.getBlockState(p.below()).isFaceSturdy(level,p.below(),net.minecraft.core.Direction.UP)
@@ -64,10 +65,10 @@ public final class StationOrders {
                     if (!level.noCollision(unit) || !level.getEntities(unit,unit.getBoundingBox()).isEmpty()) continue;
                     unit.setOwner(player);
                     unit.getPersistentData().putString("MCSquad",squad);
-                    unit.setCustomName(Component.literal(squad+" / BRAD"));
+                    unit.setCustomName(Component.literal(squad+" / "+unit.unitName()));
                     if (!level.addFreshEntity(unit)) return 0;
                     if (!player.isCreative()) beacon.shrink(1);
-                    return reply(player, squad + " BRAD deployed.");
+                    return reply(player, squad + " " + unit.unitName() + " deployed.");
                 }
                 return reply(player,"Clear a two-block-high space near the keyboard.");
             }

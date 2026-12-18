@@ -19,6 +19,10 @@ public final class ModEntities {
                     .updateInterval(2)
                     .build("brad_x"));
 
+    public static final Supplier<EntityType<BradEntity>> BRAD = ENTITY_TYPES.register("brad",
+            () -> EntityType.Builder.<BradEntity>of(BradEntity::new, MobCategory.CREATURE)
+                    .sized(0.74F, 1.02F).clientTrackingRange(12).updateInterval(2).build("brad"));
+
     public static final Supplier<EntityType<CaptureDroneEntity>> CAPTURE_DRONE = ENTITY_TYPES.register("capture_drone",
             () -> EntityType.Builder.<CaptureDroneEntity>of(CaptureDroneEntity::new, MobCategory.MISC)
                     .sized(1.05F, 0.55F)

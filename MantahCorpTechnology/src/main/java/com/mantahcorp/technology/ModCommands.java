@@ -167,10 +167,10 @@ public final class ModCommands {
             return 0;
         }
         var unit = findBrads(source, id, player).stream()
-                .filter(b -> b.isAlive() && b.distanceToSqr(player) <= 9216 && b.getBatteryPercent() > 10)
+                .filter(b -> b.isElite() && b.isAlive() && b.distanceToSqr(player) <= 9216 && b.getBatteryPercent() > 10)
                 .min(java.util.Comparator.comparingDouble(b -> b.distanceToSqr(target)));
         if (unit.isEmpty()) {
-            source.sendFailure(net.minecraft.network.chat.Component.literal("Deploy a charged BRAD within 96 blocks first."));
+            source.sendFailure(net.minecraft.network.chat.Component.literal("Deploy a charged BRAD-X within 96 blocks first."));
             return 0;
         }
         unit.get().commandSleep(target, player);
