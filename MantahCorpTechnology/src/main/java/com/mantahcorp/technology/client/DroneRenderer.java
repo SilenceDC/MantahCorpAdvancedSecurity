@@ -8,5 +8,6 @@ public final class DroneRenderer extends GeoEntityRenderer<CaptureDroneEntity> {
     public DroneRenderer(EntityRendererProvider.Context context) {
         super(context, new DroneModel());
         this.shadowRadius = 0.18F;
+        addRenderLayer(new ProceduralGlowLayer<>(this, ProceduralTextures.DRONE_GLOW));
     }
 }

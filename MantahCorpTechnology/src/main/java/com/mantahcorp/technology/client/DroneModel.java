@@ -11,6 +11,6 @@ public final class DroneModel extends GeoModel<CaptureDroneEntity> {
     private static final ResourceLocation ANIMATION = ResourceLocation.fromNamespaceAndPath(MantahCorpTechnology.MOD_ID, "animations/containment_drone.animation.json");
 
     @Override public ResourceLocation getModelResource(CaptureDroneEntity animatable) { return MODEL; }
-    @Override public ResourceLocation getTextureResource(CaptureDroneEntity animatable) { return TEXTURE; }
+    @Override public ResourceLocation getTextureResource(CaptureDroneEntity animatable) { return ProceduralTextures.ready() ? ProceduralTextures.DRONE : TEXTURE; }
     @Override public ResourceLocation getAnimationResource(CaptureDroneEntity animatable) { return ANIMATION; }
 }

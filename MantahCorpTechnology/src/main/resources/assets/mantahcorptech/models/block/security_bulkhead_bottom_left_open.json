@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_bottom_left_open",
+  "textures": {
+    "top": "mantahcorptech:block/security_bulkhead_top",
+    "bottom": "mantahcorptech:block/security_bulkhead_bottom"
+  }
+}

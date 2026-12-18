@@ -9,5 +9,18 @@
   "item.mantahcorptech.dinosaur_tracking_tag": "Dinosaur Tracking Collar",
   "block.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
   "item.mantahcorptech.emergency_control_panel": "Park Emergency Control Panel",
-  "item.mantahcorptech.paddock_perimeter_tool": "Paddock Perimeter Tool"
+  "item.mantahcorptech.paddock_perimeter_tool": "Paddock Perimeter Tool",
+  "block.mantahcorptech.dome_panel": "Climate Dome Panel",
+  "item.mantahcorptech.dome_panel": "Climate Dome Panel",
+  "block.mantahcorptech.dome_frame": "Climate Dome Frame",
+  "item.mantahcorptech.dome_frame": "Climate Dome Frame",
+  "block.mantahcorptech.operations_monitor": "MC Operations Monitor",
+  "block.mantahcorptech.operations_keyboard": "MC Keyboard & Mouse",
+  "item.mantahcorptech.console_link": "MC Console Link Tool",
+  "entity.mantahcorptech.brad": "BRAD",
+  "item.mantahcorptech.brad_deployment_beacon": "BRAD Deployment Beacon",
+  "block.mantahcorptech.facility_panel": "Facility Wall Panel",
+  "block.mantahcorptech.hazard_floor": "Hazard Floor Panel",
+  "block.mantahcorptech.service_light": "Facility Service Light",
+  "block.mantahcorptech.security_bulkhead": "Security Bulkhead"
 }

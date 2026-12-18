@@ -26,6 +26,7 @@ json_data = {p: load_json(p) for p in json_files}
 
 # Validate the geometry model and ensure every animation only targets an existing bone.
 for model_name, animation_name in [
+    ("brad.geo.json", "brad.animation.json"),
     ("brad_x.geo.json", "brad_x.animation.json"),
     ("containment_drone.geo.json", "containment_drone.animation.json"),
 ]:
@@ -41,6 +42,34 @@ for model_name, animation_name in [
         continue
     bones = geometries[0].get("bones", [])
     bone_names = {b.get("name") for b in bones}
+    if model_name == "brad_x.geo.json":
+        required = {"left_arm", "right_arm", "left_forearm", "right_forearm",
+                    "left_thigh", "right_thigh", "left_shin", "right_shin", "neck"}
+        if not required <= bone_names or "front_left_leg" in bone_names:
+            errors.append("BRAD-X must have an upright biped skeleton separate from standard BRAD")
+    if model_name == "brad_x.geo.json":
+        if "antenna" in bone_names or not {"eyes_red", "eyes_white", "jaw"} <= bone_names:
+            errors.append("BRAD requires independent eye sets, a movable jaw and no antenna")
+        for clip in animation.get("animations", {}).values():
+            if {"eyes_white", "eyes_red"} & clip.get("bones", {}).keys():
+                errors.append("BRAD eye visibility must be controlled by the synced firing flag")
+    for bone in bones:
+        if "parent" in bone and bone["parent"] not in bone_names:
+            errors.append(f"Missing parent for {bone['name']}")
+        for cube in bone.get("cubes", []):
+            if isinstance(cube.get("uv"), dict):
+                atlas = geometries[0]["description"]
+                for face in cube["uv"].values():
+                    u, v = face["uv"]
+                    w, h = face["uv_size"]
+                    if min(u, v) < 0 or u+w > atlas["texture_width"] or v+h > atlas["texture_height"]:
+                        errors.append(f"Face UV outside atlas in {model_name} bone {bone['name']}")
+            if isinstance(cube.get("uv"), list) and len(cube.get("size", [])) == 3:
+                u, v = cube["uv"]
+                w, h, d = cube["size"]
+                atlas = geometries[0]["description"]
+                if min(u, v) < 0 or u + 2 * (w + d) > atlas["texture_width"] or v + d + h > atlas["texture_height"]:
+                    errors.append(f"UV outside atlas in {model_name} bone {bone['name']}")
     for animation_key, animation_body in animation.get("animations", {}).items():
         for bone_name in animation_body.get("bones", {}):
             if bone_name not in bone_names:
