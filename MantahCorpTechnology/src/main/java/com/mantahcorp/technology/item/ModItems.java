@@ -55,11 +55,11 @@ public final class ModItems {
             () -> new net.minecraft.world.item.DoubleHighBlockItem(ModBlocks.BULKHEAD.get(), new Item.Properties()));
 
     public static final Supplier<Item> SLIDING_DOOR = ITEMS.register("sliding_security_door",
-            () -> new BlockItem(ModBlocks.SLIDING_DOOR.get(), new Item.Properties()));
+            () -> new SecurityDoorItem(ModBlocks.SLIDING_DOOR.get(), new Item.Properties(), 0));
     public static final Supplier<Item> CONTAINMENT_DOOR = ITEMS.register("containment_security_door",
-            () -> new BlockItem(ModBlocks.CONTAINMENT_DOOR.get(), new Item.Properties()));
+            () -> new SecurityDoorItem(ModBlocks.CONTAINMENT_DOOR.get(), new Item.Properties(), 1));
     public static final Supplier<Item> DOME_ENTRANCE = ITEMS.register("dome_entrance_door",
-            () -> new BlockItem(ModBlocks.DOME_ENTRANCE.get(), new Item.Properties()));
+            () -> new SecurityDoorItem(ModBlocks.DOME_ENTRANCE.get(), new Item.Properties(), 2));
     public static final Supplier<Item> DOOR_KEYCARD = ITEMS.register("security_keycard",
             () -> new Item(new Item.Properties().stacksTo(1)));
 

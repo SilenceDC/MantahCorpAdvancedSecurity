@@ -61,6 +61,60 @@ public final class DoorCollisionChecks {
             }
         }
         System.out.println("Passed " + checks + " collision cases across door sizes, rotations and travel steps.");
+        checkModularDoors();
+    }
+
+    private static void checkModularDoors() {
+        assert ModularDoorBlock.validSize(20, 20);
+        assert ModularDoorBlock.validSize(5, 11);
+        assert !ModularDoorBlock.validSize(21, 20);
+        assert !ModularDoorBlock.validSize(20, 21);
+        assert !ModularDoorBlock.validSize(1, 4);
+        var door = new ModularDoorBlock(BlockBehaviour.Properties.of());
+        int checks = 0;
+        for (int width = 2; width <= ModularDoorBlock.MAX_SIZE; width++) {
+            int split = (width + 1) / 2;
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                for (int step = 0; step <= ModularDoorBlock.OPEN; step++) {
+                    double[] occupied = new double[2];
+                    for (int column = 0; column < width; column++) {
+                        boolean right = column >= split;
+                        int fill = ModularDoorBlock.fillAt(width, column, step);
+                        assert fill >= 0 && fill <= 16;
+                        if (step > 0) assert fill <= ModularDoorBlock.fillAt(width, column, step - 1);
+                        var state = door.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing)
+                                .setValue(ModularDoorBlock.FILL, fill).setValue(ModularDoorBlock.RIGHT, right);
+                        var collision = door.getCollisionShape(state, null, BlockPos.ZERO, CollisionContext.empty());
+                        assert collision.isEmpty() == (fill == 0);
+                        if (!collision.isEmpty()) {
+                            AABB bounds = collision.bounds();
+                            Direction across = facing.getClockWise();
+                            double min = bounds.min(across.getAxis());
+                            double max = bounds.max(across.getAxis());
+                            boolean positive = across.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+                            double leftEdge = column + (positive ? min : 1 - max);
+                            double rightEdge = column + (positive ? max : 1 - min);
+                            double leftLength = (split * 16 * (ModularDoorBlock.OPEN - step)
+                                    / ModularDoorBlock.OPEN) / 16.0;
+                            double rightLength = ((width - split) * 16 * (ModularDoorBlock.OPEN - step)
+                                    / ModularDoorBlock.OPEN) / 16.0;
+                            assert (right ? leftEdge >= width - rightLength : rightEdge <= leftLength) : bounds;
+                            assert bounds.min(facing.getAxis()) == 0.375 && bounds.max(facing.getAxis()) == 0.625;
+                            assert bounds.minY == 0 && bounds.maxY == 1;
+                            occupied[right ? 1 : 0] += rightEdge - leftEdge;
+                        }
+                        checks++;
+                    }
+                    for (int side = 0; side < 2; side++) {
+                        int length = side == 0 ? split : width - split;
+                        double expected = (length * 16 * (ModularDoorBlock.OPEN - step)
+                                / ModularDoorBlock.OPEN) / 16.0;
+                        assert occupied[side] == expected;
+                    }
+                }
+            }
+        }
+        System.out.println("Passed " + checks + " custom collision cases for every supported width and facing.");
     }
 
     private DoorCollisionChecks() {}

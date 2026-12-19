@@ -147,6 +147,39 @@ def make_door(name, width, height, base):
     })
 
 
+def make_modular():
+    model_dir = ASSETS / "models/block/security_doors"
+    block_id = "modular_security_door"
+    write_json(model_dir / "modular_empty.json", {"textures": {"particle": texture("metal")}})
+    multipart = [{"apply": model("modular_empty")}]
+    loot = []
+    for style, name in enumerate(DOORS):
+        loot.append({"type": "minecraft:item", "name": "mantahcorptech:" + name,
+                     "conditions": [{"condition": "minecraft:block_state_property", "block": "mantahcorptech:" + block_id,
+                                     "properties": {"style": str(style)}}]})
+        tex = {"face": texture(name), "metal": texture("metal"), "particle": texture("metal")}
+        for right in (False, True):
+            for fill in range(1, 17):
+                left = 16 - fill if right else 0
+                part = f"modular_{style}_{int(right)}_{fill}"
+                element = cuboid([left, 0, 6], [left + fill, 16, 10], "face",
+                                 [left, 4, left + fill, 12])
+                write_json(model_dir / f"{part}.json", {"textures": tex, "elements": [element]})
+                for facing, rotation in DIRECTIONS.items():
+                    multipart.append({"when": {"style": str(style), "right": str(right).lower(),
+                                              "fill": str(fill), "facing": facing},
+                                      "apply": {**model(part), "y": rotation}})
+    for facing, rotation in DIRECTIONS.items():
+        for indicator, status in enumerate(STATUS):
+            multipart.append({"when": {"facing": facing, "root": "true", "indicator": str(indicator)},
+                              "apply": {**model("reader_" + status), "y": rotation}})
+    write_json(ASSETS / f"blockstates/{block_id}.json", {"multipart": multipart})
+    write_json(DATA / f"loot_table/blocks/{block_id}.json", {
+        "type": "minecraft:block", "pools": [{"rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+                                             "entries": loot}],
+    })
+
+
 def main():
     png(ASSETS / "textures/block/security_doors/metal.png", 16, 16,
         lambda x, y: shade((77, 89, 104), 15 if x in (2, 13) else -15 if x % 4 == 0 else 0))
@@ -167,6 +200,7 @@ def main():
         })
     for name, options in DOORS.items():
         make_door(name, *options)
+    make_modular()
     png(ASSETS / "textures/item/security_keycard.png", 16, 16,
         lambda x, y: (0, 0, 0, 0) if not (2 <= x <= 13 and 4 <= y <= 11)
         else (37, 61, 93, 255) if x in (2, 13) or y in (4, 11)

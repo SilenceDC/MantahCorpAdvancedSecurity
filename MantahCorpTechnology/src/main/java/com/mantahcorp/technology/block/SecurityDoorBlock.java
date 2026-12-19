@@ -67,7 +67,7 @@ public final class SecurityDoorBlock extends Block implements EntityBlock {
         }
     }
 
-    private static VoxelShape orientedBox(Direction facing, int x1, int y1, int z1, int x2, int y2, int z2) {
+    static VoxelShape orientedBox(Direction facing, int x1, int y1, int z1, int x2, int y2, int z2) {
         return switch (facing) {
             case SOUTH -> box(16 - x2, y1, 16 - z2, 16 - x1, y2, 16 - z1);
             case WEST -> box(z1, y1, 16 - x2, z2, y2, 16 - x1);
@@ -100,11 +100,16 @@ public final class SecurityDoorBlock extends Block implements EntityBlock {
     public static SecurityDoorController controller(Level level, BlockPos pos) {
         if (!level.hasChunkAt(pos)) return null;
         BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof ModularDoorBlock) return ModularDoorBlock.controller(level, pos);
         if (!(state.getBlock() instanceof SecurityDoorBlock)) return null;
         BlockPos root = anchor(pos, state);
         if (!level.hasChunkAt(root) || !(level.getBlockEntity(root) instanceof SecurityDoorController door)
                 || facing(door.getBlockState()) != facing(state)) return null;
         return door;
+    }
+
+    public static boolean isSecurityDoor(BlockState state) {
+        return state.getBlock() instanceof SecurityDoorBlock || state.getBlock() instanceof ModularDoorBlock;
     }
 
     @Override
@@ -199,6 +204,10 @@ public final class SecurityDoorBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+        return interactWithItem(stack, level, pos, player);
+    }
+
+    static ItemInteractionResult interactWithItem(ItemStack stack, Level level, BlockPos pos, Player player) {
         if (stack.is(ModItems.COMMAND_TABLET.get())) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         if (!stack.is(ModItems.DOOR_KEYCARD.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         SecurityDoorController door = controller(level, pos);
@@ -209,6 +218,10 @@ public final class SecurityDoorBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
+        return interactBare(level, pos, player);
+    }
+
+    static InteractionResult interactBare(Level level, BlockPos pos, Player player) {
         SecurityDoorController door = controller(level, pos);
         if (door != null && !level.isClientSide()) door.use(player, ItemStack.EMPTY, player.isShiftKeyDown());
         return InteractionResult.sidedSuccess(level.isClientSide());
@@ -216,10 +229,13 @@ public final class SecurityDoorBlock extends Block implements EntityBlock {
 
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (level.isClientSide() || state.getValue(LOCKED) || state.getValue(TRAVEL) != 0
-                || !(entity instanceof LivingEntity) || entity instanceof Player) return;
+        if (!state.getValue(LOCKED) && state.getValue(TRAVEL) == 0) tryEntityAccess(level, pos, entity);
+    }
+
+    static void tryEntityAccess(Level level, BlockPos pos, Entity entity) {
+        if (level.isClientSide() || !(entity instanceof LivingEntity) || entity instanceof Player) return;
         SecurityDoorController door = controller(level, pos);
-        if (door == null || door.wantsOpen()) return;
+        if (door == null || !door.acceptsEntityRequest()) return;
         if (entity instanceof BradEntity brad ? door.allowsBrad(brad) : door.allowsDinosaurs() && JurassicRebornBridge.isDinosaur(entity)) {
             door.requestOpen();
         }

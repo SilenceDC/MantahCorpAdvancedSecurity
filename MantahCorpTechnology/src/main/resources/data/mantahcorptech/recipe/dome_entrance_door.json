@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"redstone","pattern":["GPG","PSP","PRP"],"key":{"P":{"item":"mantahcorptech:facility_panel"},"G":{"item":"minecraft:glass"},"S":{"item":"mantahcorptech:sliding_security_door"},"R":{"item":"minecraft:redstone"}},"result":{"id":"mantahcorptech:dome_entrance_door"}}

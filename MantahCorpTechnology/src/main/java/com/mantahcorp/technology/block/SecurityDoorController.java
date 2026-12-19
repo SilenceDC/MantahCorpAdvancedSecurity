@@ -29,6 +29,10 @@ public final class SecurityDoorController extends BlockEntity {
     private boolean lockdown;
     private boolean targetOpen;
     private long closeAt;
+    UUID assembly;
+    int width;
+    int height;
+    private int modularTravel;
 
     public SecurityDoorController(BlockPos pos, BlockState state) {
         super(ModBlocks.DOOR_CONTROLLER.get(), pos, state);
@@ -43,6 +47,37 @@ public final class SecurityDoorController extends BlockEntity {
         setChanged();
     }
 
+    void initializeModular(Player player, int width, int height) {
+        initialize(player);
+        assembly = UUID.randomUUID();
+        this.width = width;
+        this.height = height;
+        modularTravel = 0;
+        setChanged();
+    }
+
+    boolean areaLoaded() {
+        return isModular() && ModularDoorBlock.areaLoaded(level, worldPosition,
+                SecurityDoorBlock.facing(getBlockState()), width);
+    }
+
+    private boolean isModular() {
+        return getBlockState().getBlock() instanceof ModularDoorBlock;
+    }
+
+    boolean isDomeEntrance() {
+        return isModular() ? getBlockState().getValue(ModularDoorBlock.STYLE) == 2
+                : getBlockState().is(ModBlocks.DOME_ENTRANCE.get());
+    }
+
+    private int travel() {
+        return isModular() ? modularTravel : getBlockState().getValue(SecurityDoorBlock.TRAVEL);
+    }
+
+    private int maxTravel() {
+        return isModular() ? ModularDoorBlock.OPEN : SecurityDoorBlock.OPEN;
+    }
+
     public boolean manages(Player player) {
         return owner != null && owner.equals(player.getUUID()) || player.hasPermissions(2);
     }
@@ -55,8 +90,8 @@ public final class SecurityDoorController extends BlockEntity {
         return allowDinosaurs;
     }
 
-    boolean wantsOpen() {
-        return targetOpen;
+    boolean acceptsEntityRequest() {
+        return !lockdown && !targetOpen && travel() == 0;
     }
 
     private boolean acceptsCard(Player player, ItemStack stack) {
@@ -105,11 +140,12 @@ public final class SecurityDoorController extends BlockEntity {
     Component status() {
         ServerLevel server = (ServerLevel) level;
         DomeSavedData.Record assigned = dome == null ? null : DomeSavedData.get(server).find(dome);
-        int step = getBlockState().getValue(SecurityDoorBlock.TRAVEL);
-        String motion = targetOpen ? (step == SecurityDoorBlock.OPEN ? "open" : "opening")
+        int step = travel();
+        String motion = targetOpen ? (step == maxTravel() ? "open" : "opening")
                 : (step == 0 ? "closed" : "closing");
         return Component.translatable("door.mantahcorptech.status", worldPosition.toShortString(),
-                Component.translatable("door.mantahcorptech.motion." + motion), step, lockdown, allowBrad, allowDinosaurs,
+                Component.translatable("door.mantahcorptech.motion." + motion),
+                step * 100 / maxTravel(), lockdown, allowBrad, allowDinosaurs,
                 dome == null ? "-" : assigned == null ? dome.toString() : assigned.name);
     }
 
@@ -168,11 +204,7 @@ public final class SecurityDoorController extends BlockEntity {
         BlockState state = getBlockState();
         int step = state.getValue(SecurityDoorBlock.TRAVEL);
         long now = server.getGameTime();
-        if (closeAt != 0 && now >= closeAt) {
-            targetOpen = false;
-            closeAt = 0;
-            setChanged();
-        }
+        applyAutoClose(now);
         int destination = targetOpen && !lockdown ? SecurityDoorBlock.OPEN : 0;
         Direction direction = SecurityDoorBlock.facing(state);
         if (step > destination && !block.canCloseTo(server, worldPosition, direction, step - 1)) {
@@ -186,11 +218,7 @@ public final class SecurityDoorController extends BlockEntity {
         int next = step + Integer.compare(destination, step);
         if (next != step || state.getValue(SecurityDoorBlock.LOCKED) != lockdown) {
             block.updateParts(server, worldPosition, direction, next, lockdown);
-            if (step == 0 && next > 0) {
-                server.playSound(null, worldPosition, SecurityDoorSounds.OPEN.get(), SoundSource.BLOCKS, 0.9F, 0.72F);
-            } else if (step > 0 && next == 0) {
-                server.playSound(null, worldPosition, SecurityDoorSounds.CLOSE.get(), SoundSource.BLOCKS, 0.9F, 0.68F);
-            }
+            playMovementSound(server, step, next);
         }
         if (next != destination) schedule(2);
         // Scheduled ticks for a position are deduplicated. Bound the delay so a newer
@@ -198,12 +226,70 @@ public final class SecurityDoorController extends BlockEntity {
         else if (closeAt > now) schedule((int) Math.min(5, closeAt - now));
     }
 
+    void advanceModular(ServerLevel server, ModularDoorBlock block) {
+        if (assembly == null) return;
+        long now = server.getGameTime();
+        applyAutoClose(now);
+        int destination = targetOpen && !lockdown ? ModularDoorBlock.OPEN : 0;
+        int next = modularTravel + Integer.compare(destination, modularTravel);
+        // All chunks containing parts must be available before any leaf moves.
+        boolean loaded = areaLoaded();
+        if (!loaded || (next != modularTravel && !block.canMove(server, this, modularTravel, next))) {
+            updateIndicator(server);
+            if (loaded) schedule(10);
+            return;
+        }
+        if (next != modularTravel) {
+            block.updateParts(server, this, modularTravel, next, indicator(next));
+            playMovementSound(server, modularTravel, next);
+            modularTravel = next;
+            setChanged();
+        } else {
+            updateIndicator(server);
+        }
+        if (next != destination) schedule(1);
+        else if (closeAt > now) schedule((int) Math.min(5, closeAt - now));
+    }
+
+    private int indicator(int step) {
+        return lockdown ? 2 : step == 0 ? 0 : 1;
+    }
+
+    private void updateIndicator(ServerLevel server) {
+        BlockState state = getBlockState();
+        if (state.getValue(ModularDoorBlock.INDICATOR) != indicator(modularTravel)) {
+            server.setBlock(worldPosition, state.setValue(ModularDoorBlock.INDICATOR, indicator(modularTravel)),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private void applyAutoClose(long now) {
+        if (closeAt != 0 && now >= closeAt) {
+            targetOpen = false;
+            closeAt = 0;
+            setChanged();
+        }
+    }
+
+    private void playMovementSound(ServerLevel server, int from, int to) {
+        if (from == 0 && to > 0) {
+            server.playSound(null, worldPosition, SecurityDoorSounds.OPEN.get(), SoundSource.BLOCKS, 0.9F, 0.72F);
+        } else if (from > 0 && to == 0) {
+            server.playSound(null, worldPosition, SecurityDoorSounds.CLOSE.get(), SoundSource.BLOCKS, 0.9F, 0.68F);
+        }
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
+        resumeIfActive();
+    }
+
+    void resumeIfActive() {
         if (level instanceof ServerLevel && (closeAt != 0
-                || getBlockState().getValue(SecurityDoorBlock.TRAVEL) != (targetOpen && !lockdown ? SecurityDoorBlock.OPEN : 0)
-                || getBlockState().getValue(SecurityDoorBlock.LOCKED) != lockdown)) {
+                || travel() != (targetOpen && !lockdown ? maxTravel() : 0)
+                || (isModular() ? getBlockState().getValue(ModularDoorBlock.INDICATOR) != indicator(modularTravel)
+                                : getBlockState().getValue(SecurityDoorBlock.LOCKED) != lockdown))) {
             schedule(1);
         }
     }
@@ -219,6 +305,12 @@ public final class SecurityDoorController extends BlockEntity {
         tag.putBoolean("Lockdown", lockdown);
         tag.putBoolean("Open", targetOpen);
         tag.putLong("CloseAt", closeAt);
+        if (assembly != null) {
+            tag.putUUID("Assembly", assembly);
+            tag.putInt("Width", width);
+            tag.putInt("Height", height);
+            tag.putInt("Travel", modularTravel);
+        }
     }
 
     @Override
@@ -232,5 +324,11 @@ public final class SecurityDoorController extends BlockEntity {
         lockdown = tag.getBoolean("Lockdown");
         targetOpen = !lockdown && tag.getBoolean("Open");
         closeAt = lockdown ? 0 : tag.getLong("CloseAt");
+        if (tag.hasUUID("Assembly") && ModularDoorBlock.validSize(tag.getInt("Width"), tag.getInt("Height"))) {
+            assembly = tag.getUUID("Assembly");
+            width = tag.getInt("Width");
+            height = tag.getInt("Height");
+            modularTravel = Math.clamp(tag.getInt("Travel"), 0, ModularDoorBlock.OPEN);
+        }
     }
 }

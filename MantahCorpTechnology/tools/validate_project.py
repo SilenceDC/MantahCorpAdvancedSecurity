@@ -133,7 +133,7 @@ for key in lang:
 
 # Verify the version-pinned mod metadata has no unknown placeholders.
 door_ids = ("sliding_security_door", "containment_security_door", "dome_entrance_door")
-for door_id in door_ids:
+for door_id in (*door_ids, "modular_security_door"):
     blockstate = json_data.get(ASSET / f"blockstates/{door_id}.json", {})
     parts = blockstate.get("multipart", [])
     if not parts:
@@ -143,8 +143,10 @@ for door_id in door_ids:
         if ASSET / f"models/{model_name}.json" not in json_data:
             errors.append(f"Missing door model {model_name}")
     loot = json_data.get(RES / f"data/mantahcorptech/loot_table/blocks/{door_id}.json")
-    if not loot or not json_data.get(ASSET / f"models/item/{door_id}.json"):
-        errors.append(f"Missing loot or inventory model for {door_id}")
+    if not loot:
+        errors.append(f"Missing loot for {door_id}")
+    if door_id in door_ids and not json_data.get(ASSET / f"models/item/{door_id}.json"):
+        errors.append(f"Missing inventory model for {door_id}")
     if f"block.mantahcorptech.{door_id}" not in lang:
         errors.append(f"Missing door name for {door_id}")
 
@@ -152,6 +154,11 @@ if not json_data.get(ASSET / "models/item/security_keycard.json"):
     errors.append("Missing keycard inventory model")
 if "item.mantahcorptech.security_keycard" not in lang:
     errors.append("Missing keycard name")
+
+for item in (*door_ids, "security_keycard"):
+    recipe = json_data.get(RES / f"data/mantahcorptech/recipe/{item}.json", {})
+    if recipe.get("result", {}).get("id") != f"mantahcorptech:{item}":
+        errors.append(f"Missing or invalid door crafting recipe for {item}")
 
 sounds = json_data.get(ASSET / "sounds.json", {})
 for event in ("open", "close", "denied"):

@@ -2,13 +2,23 @@
 
 NeoForge 1.21.1 · Java 21 · Dome-Branch
 
-| Door | Clear opening, width × height | Block ID |
+| Door kit | Quick-placement opening, width × height | Kit ID |
 |---|---:|---|
 | Sliding Security Door | 2 × 3 | `mantahcorptech:sliding_security_door` |
 | Containment Security Door | 4 × 4 | `mantahcorptech:containment_security_door` |
 | Dome Entrance Door | 4 × 3 | `mantahcorptech:dome_entrance_door` |
 
-Place the door kit at the lower-left corner from the side you face during placement. The whole opening must be empty and inside one chunk. The two leaves meet at the center and retract toward the sides. The reader is built into the bottom-left block and remains clickable with the door open. Blue indicates closed, green indicates travel or open, and red indicates lockdown. The stock metal-door and bass audio plays through the mod's door events with door-specific subtitles.
+## Build a door by hand
+
+1. Build a complete rectangular frame of full solid blocks, including the floor edge, jambs, header and four corners. Leave an empty opening from 2 × 2 up to 20 × 20 blocks. The width and height are independent, and the frame may cross chunk borders.
+2. Stand on the front side facing the frame. Hold the desired door kit in your main hand and crouch-use it on an inward-facing surface next to one of the opening's corners. Aim so the selected space is the air block inside the frame.
+3. Use the same kit while crouching on an inward-facing surface at the diagonally opposite inside corner. The door fills the opening, installs a reader, and consumes the kit in survival. Select the first corner a second time to clear your selection.
+
+All three kits can be made at a crafting table. Craft the sliding kit with facility panels, iron ingots, a Security Bulkhead and redstone. Upgrade it with facility panels, redstone and iron ingots for containment, or with facility panels, redstone and glass for a dome entrance. Blank keycards can be crafted from paper, an iron nugget and redstone. The door owner issues usable cards through the controller command.
+
+For quick placement, use a kit without crouching at the lower-left corner. The fixed-size opening in the table must be empty and inside one chunk.
+
+The leaves retract toward the sides. The reader is built into the bottom-left block and remains clickable with the door open. Blue indicates closed, green indicates travel or open, and red indicates lockdown. The stock metal-door and bass audio plays through the mod's door events with door-specific subtitles.
 
 ## Operation
 
@@ -33,27 +43,27 @@ Lockdown immediately rejects opening requests, including manual override and ent
 
 ## Implementation and verification
 
-`SecurityDoorBlock` owns the footprint, directional shapes, interactions and teardown. `SecurityDoorController` persists per-door settings and schedules movement. The collision surface and visible leaf use the same eight travel steps. The server checks for obstruction before adding collision, and sends changed block states through Minecraft's normal block updates. Stationary doors have no periodic door ticker. Placement and movement require no chunk tickets.
+`SecurityDoorBlock` handles fixed kits. `SecurityDoorItem`, `ModularDoorBlock` and `ModularDoorPart` validate the player-built frame and persist each part's link to its controller. `SecurityDoorController` saves per-door settings and schedules movement. The visible leaf and collision use the same block states. The server only updates columns whose coverage changes and checks for entities before adding collision. Custom movement waits for every aperture chunk to be available and resumes when the door parts load. Stationary doors have no periodic door ticker. Placement and movement require no chunk tickets.
 
 `SecurityDoorCommands` exposes configuration and checks break permissions. `SecurityDoorSounds` registers audio events. Existing block and item registries, the command root, and the tablet block interaction provide the integration. Resources include directional models, original textures, item models, sound mappings, subtitles, and loot tables. `tools/build_security_doors.py` regenerates the visual assets. `tools/validate_project.py` checks resource references, and `tools/DoorCollisionChecks.java` checks collision.
 
-The offline Gradle build passed. Static validation checked 309 JSON resources. The Java collision harness passed 1,224 size, facing, cell and travel cases. JAR checks verified 242 door resource files, seven integration classes and archive integrity. In-game placement, collision behavior around entities, client rendering, audio, reload and multiplayer interactions still need live testing.
+The offline Gradle build passed. The Java collision harness passed 1,224 fixed-door cases and 34,276 custom-door cases. Static validation checked 412 JSON resources, including the door crafting recipes. The JAR check verified 346 door resources, ten integration classes and archive integrity. In-game placement, collision behavior around entities, client rendering, audio, reload and multiplayer interactions still need live testing.
 
 ## Limits
 
-- Doors fit within one chunk. Use the chunk border overlay when planning an opening.
+- Quick-placement kits fit within one chunk. Custom doors span chunks and require the full opening to be loaded during movement and dismantling.
+- On odd-width openings one leaf is one block wider. The two leaves complete travel together.
 - Existing dome blocks need a clear aperture before installation. Climate remains controlled by dome boundaries.
 - Lockdown is per door. The existing park emergency panel continues to control its existing redstone connections.
 - Mob access reacts to contact with the door cell. Existing BRAD and dinosaur navigation may route around a closed door.
 - A physical obstruction can hold a locking door partly open until it clears. Lockdown still rejects new open requests.
-- Door kits are available in the creative tab or through `/give`. The update adds no survival crafting recipes.
 
 ## In-game acceptance checklist
 
-1. Enable chunk borders with F3+G. Place all three doors in each facing. Check the dimensions with blocks and confirm an occupied aperture and a cross-chunk footprint both reject placement. Place two doors with adjoining jambs. Break a non-anchor section in survival and confirm one kit drops and the adjoining door remains intact.
+1. Enable chunk borders with F3+G. For each kit, test both quick placement and a custom framed door. Try 5 × 7 for an odd width, 20 × 20 across chunk borders, and 21 × 20 to verify the maximum. Test an incomplete frame and an occupied opening. Place two assemblies with adjoining frames. Break a non-anchor section in survival and confirm one kit drops, the frame is left intact and the adjoining door still works.
 2. Read the door status with the tablet. Issue Player B a card and test valid access, a blank card and a card from the adjoining door. Pass the valid card to Player C and verify it is denied. Revoke the cards and retry Player B's card. Test the owner's manual override and confirm an unprivileged player cannot open, configure, issue or dismantle.
 3. Use a second client to watch the leaf travel in both directions. Check closed collision and the full passage once open. Stand a player and then a mob in the closing path. Confirm the leaf pauses, leaves the entity unharmed, and finishes when the passage clears.
 4. Engage lockdown while the door is fully open, and again while obstructed. Try a valid card, manual override and the remote open command. Clear the obstruction and confirm the door closes. Release lockdown and open it normally.
-5. Save and restart while one door is closed, one is open and one is in motion or obstructed. Verify its position, issued card, permissions and lockdown after reload. Walk out of chunk range, return and repeat with two clients.
+5. Save and restart while one door is closed, one is open and one is in motion or obstructed. Verify its position, issued card, permissions and lockdown after reload. Walk away from one side of the largest door until that side unloads, then return and confirm travel resumes with both sides loaded. Repeat with two clients.
 6. Link two entrances to different domes. Lock one entrance and change weather or sky settings inside one dome while using the other entrance. Confirm independent door policies and climate boundaries.
 7. Test both owned BRAD types and one Jurassic Reborn dinosaur with the settings off and on. Bring each to the doorway, check contact-triggered access or owner-assisted passage, and verify automatic closure. Confirm the tablet's other modes and established drone, tracking and chip interactions still work.

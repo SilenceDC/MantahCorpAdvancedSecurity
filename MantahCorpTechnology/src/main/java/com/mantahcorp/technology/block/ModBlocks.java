@@ -65,11 +65,17 @@ public final class ModBlocks {
     public static final Supplier<Block> SLIDING_DOOR = securityDoor("sliding_security_door", 2, 3);
     public static final Supplier<Block> CONTAINMENT_DOOR = securityDoor("containment_security_door", 4, 4);
     public static final Supplier<Block> DOME_ENTRANCE = securityDoor("dome_entrance_door", 4, 3);
+    public static final Supplier<Block> MODULAR_DOOR = BLOCKS.register("modular_security_door",
+            () -> new ModularDoorBlock(doorProperties()));
 
     private static Supplier<Block> securityDoor(String id, int width, int height) {
-        return BLOCKS.register(id, () -> new SecurityDoorBlock(BlockBehaviour.Properties.of()
+        return BLOCKS.register(id, () -> new SecurityDoorBlock(doorProperties(), width, height));
+    }
+
+    private static BlockBehaviour.Properties doorProperties() {
+        return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL).strength(6, 3600000).sound(SoundType.METAL).noOcclusion()
-                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK), width, height));
+                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
     }
 
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES =
@@ -78,7 +84,9 @@ public final class ModBlocks {
             () -> BlockEntityType.Builder.of(MonitorBlock.Panel::new, MONITOR.get()).build(null));
     public static final Supplier<BlockEntityType<SecurityDoorController>> DOOR_CONTROLLER = ENTITIES.register(
             "security_door_controller", () -> BlockEntityType.Builder.of(SecurityDoorController::new,
-                    SLIDING_DOOR.get(), CONTAINMENT_DOOR.get(), DOME_ENTRANCE.get()).build(null));
+                    SLIDING_DOOR.get(), CONTAINMENT_DOOR.get(), DOME_ENTRANCE.get(), MODULAR_DOOR.get()).build(null));
+    public static final Supplier<BlockEntityType<ModularDoorPart>> MODULAR_DOOR_PART = ENTITIES.register(
+            "modular_door_part", () -> BlockEntityType.Builder.of(ModularDoorPart::new, MODULAR_DOOR.get()).build(null));
 
     private ModBlocks() {}
 }

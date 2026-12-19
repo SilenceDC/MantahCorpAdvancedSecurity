@@ -71,7 +71,7 @@ public final class CommandTabletItem extends Item {
         Level level = context.getLevel();
         Player player = context.getPlayer();
         if (player == null || level.isClientSide()) return InteractionResult.SUCCESS;
-        if (level.getBlockState(context.getClickedPos()).getBlock() instanceof SecurityDoorBlock) {
+        if (SecurityDoorBlock.isSecurityDoor(level.getBlockState(context.getClickedPos()))) {
             var door = SecurityDoorBlock.controller(level, context.getClickedPos());
             if (door != null) {
                 if (player.isCrouching()) door.showStatus(player);

@@ -62,7 +62,7 @@ public final class SecurityDoorCommands {
     private static void assign(CommandContext<CommandSourceStack> context, SecurityDoorController door,
                                java.util.UUID id) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        if (!door.getBlockState().is(ModBlocks.DOME_ENTRANCE.get())) throw error("entrance_only");
+        if (!door.isDomeEntrance()) throw error("entrance_only");
         if (id != null && !canManageDome(player, DomeSavedData.get(player.serverLevel()).find(id))) {
             throw error("dome_unavailable");
         }
@@ -92,9 +92,14 @@ public final class SecurityDoorCommands {
 
     @SubscribeEvent
     public static void onBreak(BlockEvent.BreakEvent event) {
-        if (!(event.getState().getBlock() instanceof SecurityDoorBlock)) return;
+        if (!SecurityDoorBlock.isSecurityDoor(event.getState())) return;
         var player = event.getPlayer();
         SecurityDoorController door = SecurityDoorBlock.controller(player.level(), event.getPos());
+        if (event.getState().getBlock() instanceof ModularDoorBlock && door != null && !door.areaLoaded()) {
+            event.setCanceled(true);
+            player.displayClientMessage(Component.translatable("door.mantahcorptech.frame_unloaded"), true);
+            return;
+        }
         if (player.hasPermissions(2) || door != null && door.manages(player)) return;
         event.setCanceled(true);
         player.displayClientMessage(Component.translatable("door.mantahcorptech.denied"), true);
