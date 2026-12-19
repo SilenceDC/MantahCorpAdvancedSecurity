@@ -54,6 +54,15 @@ public final class ModItems {
     public static final Supplier<Item> BULKHEAD = ITEMS.register("security_bulkhead",
             () -> new net.minecraft.world.item.DoubleHighBlockItem(ModBlocks.BULKHEAD.get(), new Item.Properties()));
 
+    public static final Supplier<Item> SLIDING_DOOR = ITEMS.register("sliding_security_door",
+            () -> new BlockItem(ModBlocks.SLIDING_DOOR.get(), new Item.Properties()));
+    public static final Supplier<Item> CONTAINMENT_DOOR = ITEMS.register("containment_security_door",
+            () -> new BlockItem(ModBlocks.CONTAINMENT_DOOR.get(), new Item.Properties()));
+    public static final Supplier<Item> DOME_ENTRANCE = ITEMS.register("dome_entrance_door",
+            () -> new BlockItem(ModBlocks.DOME_ENTRANCE.get(), new Item.Properties()));
+    public static final Supplier<Item> DOOR_KEYCARD = ITEMS.register("security_keycard",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+
     public static final Supplier<CreativeModeTab> TAB = CREATIVE_TABS.register("mantah_corp_technology",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.mantahcorptech.main"))
@@ -68,6 +77,10 @@ public final class ModItems {
                         output.accept(HAZARD_FLOOR.get());
                         output.accept(SERVICE_LIGHT.get());
                         output.accept(BULKHEAD.get());
+                        output.accept(SLIDING_DOOR.get());
+                        output.accept(CONTAINMENT_DOOR.get());
+                        output.accept(DOME_ENTRANCE.get());
+                        output.accept(DOOR_KEYCARD.get());
                         output.accept(MONITOR.get());
                         output.accept(KEYBOARD.get());
                         output.accept(LINKER.get());

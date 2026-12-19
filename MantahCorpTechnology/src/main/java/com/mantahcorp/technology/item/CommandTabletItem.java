@@ -1,6 +1,7 @@
 package com.mantahcorp.technology.item;
 
 import com.mantahcorp.technology.block.ModBlocks;
+import com.mantahcorp.technology.block.SecurityDoorBlock;
 import com.mantahcorp.technology.entity.BradEntity;
 import com.mantahcorp.technology.util.JurassicRebornBridge;
 import net.minecraft.network.chat.Component;
@@ -70,6 +71,14 @@ public final class CommandTabletItem extends Item {
         Level level = context.getLevel();
         Player player = context.getPlayer();
         if (player == null || level.isClientSide()) return InteractionResult.SUCCESS;
+        if (level.getBlockState(context.getClickedPos()).getBlock() instanceof SecurityDoorBlock) {
+            var door = SecurityDoorBlock.controller(level, context.getClickedPos());
+            if (door != null) {
+                if (player.isCrouching()) door.showStatus(player);
+                else door.use(player, ItemStack.EMPTY, true);
+            }
+            return InteractionResult.CONSUME;
+        }
         if (level.getBlockState(context.getClickedPos()).is(ModBlocks.BRAD_DOCK.get())) {
             BradEntity nearest = level.getEntitiesOfClass(BradEntity.class,
                             new AABB(context.getClickedPos()).inflate(64.0D), unit -> unit.getOwnerUuid() == null || unit.isOwnedBy(player))

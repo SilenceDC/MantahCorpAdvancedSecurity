@@ -1,6 +1,7 @@
 package com.mantahcorp.technology;
 
 import com.mantahcorp.technology.block.ModBlocks;
+import com.mantahcorp.technology.block.SecurityDoorSounds;
 import com.mantahcorp.technology.entity.ModEntities;
 import com.mantahcorp.technology.item.ModItems;
 import com.mantahcorp.technology.ModEntityEvents;
@@ -17,6 +18,7 @@ public final class MantahCorpTechnology {
         ModBlocks.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModItems.CREATIVE_TABS.register(modEventBus);
+        SecurityDoorSounds.EVENTS.register(modEventBus);
         modEventBus.addListener(ModEntityEvents::registerAttributes);
     }
 }

@@ -62,10 +62,23 @@ public final class ModBlocks {
     public static final Supplier<Block> KEYBOARD = BLOCKS.register("operations_keyboard",
             () -> new OperationsBlock(BlockBehaviour.Properties.of().strength(1).sound(SoundType.METAL).noOcclusion()));
 
+    public static final Supplier<Block> SLIDING_DOOR = securityDoor("sliding_security_door", 2, 3);
+    public static final Supplier<Block> CONTAINMENT_DOOR = securityDoor("containment_security_door", 4, 4);
+    public static final Supplier<Block> DOME_ENTRANCE = securityDoor("dome_entrance_door", 4, 3);
+
+    private static Supplier<Block> securityDoor(String id, int width, int height) {
+        return BLOCKS.register(id, () -> new SecurityDoorBlock(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(6, 3600000).sound(SoundType.METAL).noOcclusion()
+                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK), width, height));
+    }
+
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES =
             DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, MantahCorpTechnology.MOD_ID);
     public static final Supplier<BlockEntityType<MonitorBlock.Panel>> PANEL_ENTITY = ENTITIES.register("monitor_panel",
             () -> BlockEntityType.Builder.of(MonitorBlock.Panel::new, MONITOR.get()).build(null));
+    public static final Supplier<BlockEntityType<SecurityDoorController>> DOOR_CONTROLLER = ENTITIES.register(
+            "security_door_controller", () -> BlockEntityType.Builder.of(SecurityDoorController::new,
+                    SLIDING_DOOR.get(), CONTAINMENT_DOOR.get(), DOME_ENTRANCE.get()).build(null));
 
     private ModBlocks() {}
 }

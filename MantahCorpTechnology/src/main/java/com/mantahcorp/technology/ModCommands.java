@@ -1,5 +1,6 @@
 package com.mantahcorp.technology;
 
+import com.mantahcorp.technology.block.SecurityDoorCommands;
 import com.mantahcorp.technology.entity.BradEntity;
 import com.mantahcorp.technology.entity.CaptureDroneEntity;
 import com.mantahcorp.technology.item.ContainmentControllerItem;
@@ -31,6 +32,7 @@ public final class ModCommands {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("mctech")
+            .then(SecurityDoorCommands.commands())
             .then(StationOrders.commands())
             .then(Commands.literal("tranq").then(Commands.argument("unit", IntegerArgumentType.integer(-1))
                 .then(Commands.argument("target", IntegerArgumentType.integer(0)).executes(c ->

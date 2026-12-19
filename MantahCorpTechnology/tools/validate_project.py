@@ -132,6 +132,36 @@ for key in lang:
         errors.append(f"Removed legacy localization key still present: {key}")
 
 # Verify the version-pinned mod metadata has no unknown placeholders.
+door_ids = ("sliding_security_door", "containment_security_door", "dome_entrance_door")
+for door_id in door_ids:
+    blockstate = json_data.get(ASSET / f"blockstates/{door_id}.json", {})
+    parts = blockstate.get("multipart", [])
+    if not parts:
+        errors.append(f"Missing animation blockstates for {door_id}")
+    for part in parts:
+        model_name = part["apply"]["model"].removeprefix("mantahcorptech:")
+        if ASSET / f"models/{model_name}.json" not in json_data:
+            errors.append(f"Missing door model {model_name}")
+    loot = json_data.get(RES / f"data/mantahcorptech/loot_table/blocks/{door_id}.json")
+    if not loot or not json_data.get(ASSET / f"models/item/{door_id}.json"):
+        errors.append(f"Missing loot or inventory model for {door_id}")
+    if f"block.mantahcorptech.{door_id}" not in lang:
+        errors.append(f"Missing door name for {door_id}")
+
+if not json_data.get(ASSET / "models/item/security_keycard.json"):
+    errors.append("Missing keycard inventory model")
+if "item.mantahcorptech.security_keycard" not in lang:
+    errors.append("Missing keycard name")
+
+sounds = json_data.get(ASSET / "sounds.json", {})
+for event in ("open", "close", "denied"):
+    entry = sounds.get(f"security_door.{event}", {})
+    if not entry.get("sounds") or entry.get("subtitle") not in lang:
+        errors.append(f"Missing sound or subtitle for security_door.{event}")
+    for sound in entry.get("sounds", []):
+        if sound.get("type") != "event" or not sound.get("name", "").startswith("minecraft:"):
+            errors.append(f"Expected a vanilla event reference for security_door.{event}")
+
 toml_path = RES / "META-INF/neoforge.mods.toml"
 toml = toml_path.read_text(encoding="utf-8") if toml_path.exists() else ""
 for placeholder in ("mod_id", "mod_name", "mod_version", "neo_version", "minecraft_version"):
