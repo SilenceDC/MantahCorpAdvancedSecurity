@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"redstone","pattern":["PPP","IBI","PRP"],"key":{"P":{"item":"mantahcorptech:facility_panel"},"I":{"item":"minecraft:iron_ingot"},"B":{"item":"mantahcorptech:security_bulkhead"},"R":{"item":"minecraft:redstone"}},"result":{"id":"mantahcorptech:sliding_security_door"}}

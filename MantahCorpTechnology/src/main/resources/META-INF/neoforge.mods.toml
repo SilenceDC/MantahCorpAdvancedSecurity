@@ -12,6 +12,9 @@ Advanced island security technology: BRAD-X autonomous ground units, four-drone 
 Built for Minecraft 1.21.1 / NeoForge 21.1 and Jurassic Reborn 1.4.2.
 '''
 
+[[mixins]]
+config="mantahcorptech.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 mandatory=true

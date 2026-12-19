@@ -8,5 +8,6 @@ public final class BradRenderer extends GeoEntityRenderer<BradEntity> {
     public BradRenderer(EntityRendererProvider.Context context) {
         super(context, new BradModel());
         this.shadowRadius = 0.48F;
+        addRenderLayer(new ProceduralGlowLayer<>(this, ProceduralTextures.BRAD_GLOW));
     }
 }

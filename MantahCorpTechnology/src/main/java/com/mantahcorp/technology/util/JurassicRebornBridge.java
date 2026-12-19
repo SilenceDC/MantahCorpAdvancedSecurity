@@ -15,6 +15,12 @@ public final class JurassicRebornBridge {
     private static volatile Class<?> dinosaurEntityClass;
     private static volatile boolean dinosaurClassResolved;
 
+    /** Method name pairs {current, maximum} tried, in order, to read a stamina or energy value. */
+    private static final String[][] STAMINA_METHODS = {
+            {"getStamina", "getMaxStamina"},
+            {"getEnergy", "getMaxEnergy"}
+    };
+
     private JurassicRebornBridge() {}
 
     public static boolean isDinosaur(Entity entity) {
@@ -62,6 +68,38 @@ public final class JurassicRebornBridge {
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return false;
         }
+    }
+
+    /** Species name from Jurassic Reborn, or null if it is not available. */
+    public static String speciesName(LivingEntity entity) {
+        if (!isDinosaur(entity)) return null;
+        try {
+            Object dinosaur = entity.getClass().getMethod("getDinosaur").invoke(entity);
+            String name = invokeString(dinosaur, "getFormattedName", null);
+            return name != null ? name : invokeString(dinosaur, "getName", null);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Stamina or energy as {current, maximum}, only if the Jurassic Reborn entity really exposes it.
+     * Returns null otherwise; callers must then say it is not available and never make up a value.
+     */
+    public static double[] stamina(LivingEntity entity) {
+        if (!isDinosaur(entity)) return null;
+        for (String[] pair : STAMINA_METHODS) {
+            try {
+                Object value = entity.getClass().getMethod(pair[0]).invoke(entity);
+                Object max = entity.getClass().getMethod(pair[1]).invoke(entity);
+                if (value instanceof Number current && max instanceof Number maximum && maximum.doubleValue() > 0.0) {
+                    return new double[] {current.doubleValue(), maximum.doubleValue()};
+                }
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // try the next candidate
+            }
+        }
+        return null;
     }
 
     public static String scanReport(LivingEntity entity) {

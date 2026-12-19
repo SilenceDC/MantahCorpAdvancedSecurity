@@ -2,7 +2,6 @@ package com.mantahcorp.technology.client;
 
 import com.mantahcorp.technology.entity.BradEntity;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -16,103 +15,100 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CommandTabletScreen extends Screen {
-    private static final int PANEL_W = 500;
-    private static final int PANEL_H = 310;
     private final List<BradEntity> brads = new ArrayList<>();
     private int selectedId = -1;
     private int selectedWaypoint = 0;
+    private int panelW;
+    private int panelH;
     private int left;
     private int top;
     private EditBox routeName;
-    private int lastRouteCount = -1;
-    private boolean initializedSelection;
+    private boolean patrol;
+    private int page;
+    private int lastRouteCount;
 
-    public CommandTabletScreen() {
-        super(Component.literal("Mantah Corp Command Tablet"));
-    }
+    public CommandTabletScreen() { super(Component.literal("Mantah Corp Command Tablet")); }
 
-    @Override
-    protected void init() {
-        this.left = (this.width - PANEL_W) / 2;
-        this.top = (this.height - PANEL_H) / 2;
-        refreshBrads();
-        if (!initializedSelection) {
-            if (!brads.isEmpty()) selectedId = brads.get(0).getId();
-            initializedSelection = true;
-        }
-        addRenderableWidget(Button.builder(Component.literal("×"), b -> onClose())
-                .bounds(left + PANEL_W - 25, top + 7, 18, 18).build());
-
-        int rowY = top + 48;
-        addRenderableWidget(Button.builder(Component.literal(selectedId == -1 ? "» ALL OWNED UNITS" : "ALL OWNED UNITS"), b -> {
-            selectedId = -1;
-            selectedWaypoint = 0;
-            rebuild();
-        }).bounds(left + 12, rowY, 145, 19).build());
-        int shown = 0;
-        for (BradEntity brad : brads) {
-            if (shown >= 5) break;
-            final int id = brad.getId();
-            String label = (id == selectedId ? "» " : "") + "BRAD-X #" + id + "  [" + brad.getOrderName() + "]";
-            addRenderableWidget(Button.builder(Component.literal(label), b -> {
-                selectedId = id;
-                selectedWaypoint = 0;
-                rebuild();
-            }).bounds(left + 12, rowY + 22 + shown * 21, 145, 19).build());
-            shown++;
-        }
-
-        routeName = new EditBox(this.font, left + 170, top + 45, 305, 20, Component.literal("Patrol name"));
-        routeName.setMaxLength(32);
-        BradEntity selected = selectedBrad();
-        lastRouteCount = selected == null ? -1 : selected.getPatrolWaypointCount();
-        routeName.setValue(selected == null ? "" : selected.getPatrolName());
-        addRenderableWidget(routeName);
-
-        if (selected != null) {
-            List<BlockPos> points = selected.getPatrolWaypoints();
-            for (int i = 0; i < Math.min(points.size(), 6); i++) {
-                final int index = i;
-                BlockPos pos = points.get(i);
-                String marker = index == selectedWaypoint ? "» " : "";
-                String label = marker + (index + 1) + ".  " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
-                addRenderableWidget(Button.builder(Component.literal(label), b -> {
-                    selectedWaypoint = index;
-                    rebuild();
-                }).bounds(left + 170, top + 72 + i * 19, 305, 18).build());
-            }
-        }
-
-        int controlsY = top + 193;
-        addButton("Add point", left + 170, controlsY, 70, () -> addWaypoint());
-        addButton("Remove", left + 244, controlsY, 62, () -> runSelected("remove " + selectedId + " " + selectedWaypoint));
-        addButton("Up", left + 310, controlsY, 42, () -> moveWaypoint(-1));
-        addButton("Down", left + 356, controlsY, 52, () -> moveWaypoint(1));
-        addButton("Clear", left + 412, controlsY, 63, () -> runSelected("clear " + selectedId));
-
-        addButton("Save name", left + 170, controlsY + 25, 82, () -> {
-            run("rename " + selectedId + " " + StringArgumentType.escapeIfRequired(routeName.getValue()));
-        });
-        addButton("Make / Assign Patrol", left + 258, controlsY + 25, 217, () -> run("patrol " + selectedId));
-
-        int actionsY = top + 258;
-        addButton("Follow", left + 12, actionsY, 66, () -> run("follow " + selectedId));
-        addButton("Hold", left + 82, actionsY, 60, () -> run("hold " + selectedId));
-        addButton("Return dock", left + 146, actionsY, 86, () -> run("returndock " + selectedId));
-        addButton("Recall BRAD", left + 236, actionsY, 90, () -> run("recall " + selectedId));
-        addButton("Choose dinosaur", left + 330, actionsY, 88, () -> {
-            if (this.minecraft != null) this.minecraft.setScreen(new DinosaurSelectionScreen(this));
-        });
-        addButton("Recall drones", left + 422, actionsY, 78, () -> run("recalldrones"));
-        addButton("Tracking map", left + 12, top + 230, 112, () -> {
-            if (this.minecraft != null) this.minecraft.setScreen(new TrackingScreen());
-        });
-        addButton("Move drones to aimed block", left + 130, top + 230, 190, () -> sendDronesToAimedBlock());
-    }
-
-    private void addButton(String label, int x, int y, int width, Runnable action) {
+    private void button(String label, int x, int y, int w, Runnable action) {
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-                .bounds(x, y, width, 20).build());
+                .bounds(left+x, top+y, w, 20).build(ConsoleButton::new));
+    }
+
+    private String unitLabel() {
+        BradEntity brad = selectedBrad();
+        return brad == null ? "All owned BRADs   /   " + brads.size() + " nearby" :
+                brad.unitName() + " #" + selectedId + "   /   " + brad.getOrderName() + "   /   " + brad.getBatteryPercent() + "%";
+    }
+
+    private void cycle(int delta) {
+        int index = brads.indexOf(selectedBrad()) + 1;
+        int next = Math.floorMod(index + delta, brads.size()+1);
+        selectedId = next == 0 ? -1 : brads.get(next-1).getId();
+        selectedWaypoint = page = 0;
+        rebuild();
+    }
+
+    @Override protected void init() {
+        panelW = Math.min(410, width-12);
+        panelH = 222;
+        left = (width-panelW)/2;
+        top = (height-panelH)/2;
+        refreshBrads();
+        if (selectedBrad() == null) selectedId = -1;
+        BradEntity unit = selectedBrad();
+        lastRouteCount = unit == null ? -1 : unit.getPatrolWaypointCount();
+        button("×",panelW-27,4,20,this::onClose);
+        if (patrol && unit != null) {
+            routeName = new EditBox(font,left+11,top+34,panelW-22,18,Component.literal("Patrol name"));
+            routeName.setMaxLength(32);
+            routeName.setValue(unit.getPatrolName());
+            addRenderableWidget(routeName);
+            List<BlockPos> points = unit.getPatrolWaypoints();
+            page = Math.min(page, Math.max(0, (points.size()-1)/4));
+            for (int i=0; i<4 && page*4+i<points.size(); i++) {
+                int n = page*4+i;
+                button((selectedWaypoint==n ? "» " : "") + (n+1) + "   /   " + points.get(n).toShortString(),
+                        10,57+i*21,panelW-20, () -> {selectedWaypoint=n; rebuild();});
+            }
+            int col=(panelW-20)/5;
+            button("Add",10,145,col-2,this::addWaypoint);
+            button("Remove",10+col,145,col-2,()->run("remove "+selectedId+" "+selectedWaypoint));
+            button("Up",10+col*2,145,col-2,()->moveWaypoint(-1));
+            button("Down",10+col*3,145,col-2,()->moveWaypoint(1));
+            button("Clear",10+col*4,145,col-2,()->run("clear "+selectedId));
+            button("Save name",10,168,75,()->run("rename "+selectedId+" "+StringArgumentType.escapeIfRequired(routeName.getValue())));
+            button("Start patrol",88,168,88,()->run("patrol "+selectedId));
+            if (page>0) button("<",panelW-75,168,30,()->{page--;rebuild();});
+            if ((page+1)*4<points.size()) button(">",panelW-42,168,30,()->{page++;rebuild();});
+            button("Back to operations",10,193,panelW-20,()->{patrol=false;rebuild();});
+            return;
+        }
+        patrol=false;
+        button("<",10,34,24,()->cycle(-1));
+        button(unitLabel(),37,34,panelW-74,()->cycle(1));
+        button(">",panelW-34,34,24,()->cycle(1));
+        int half=(panelW-22)/2;
+        button("Tranq dinosaur",10,74,half-1,()->minecraft.setScreen(
+                new DinosaurSelectionScreen(this, "BRAD   /   TRANQUILIZE", "tranq "+selectedId)));
+        button("Deploy drones",12+half,74,half-1,()->minecraft.setScreen(
+                new DinosaurSelectionScreen(this, "DRONES   /   CONTAINMENT", "deploy")));
+        button("Tracking map",10,97,half-1,()->minecraft.setScreen(new TrackingScreen(this)));
+        button("Dome climate",12+half,97,half-1,()->minecraft.setScreen(new ClimateControlScreen(this)));
+        int q=(panelW-20)/4;
+        String[] labels={"Follow","Hold","Dock","Recall"};
+        String[] commands={"follow","hold","returndock","recall"};
+        for(int i=0;i<4;i++){
+            String order=commands[i];
+            button(labels[i],10+i*q,137,q-2,()->run(order+" "+selectedId));
+        }
+        button("Edit patrol",10,160,half-1,()->{
+            if (selectedId<0 && !brads.isEmpty()) selectedId=brads.getFirst().getId();
+            patrol=true;
+            rebuild();
+        });
+        button("Refresh units",12+half,160,half-1,this::rebuild);
+        button("Move drones",10,191,half-1,this::sendDronesToAimedBlock);
+        button("Recall drones",12+half,191,half-1,()->run("recalldrones"));
     }
 
     private void refreshBrads() {
@@ -138,7 +134,6 @@ public final class CommandTabletScreen extends Screen {
             this.minecraft.player.connection.sendCommand("mctech " + command);
     }
 
-    private void runSelected(String command) { run(command); }
 
     private void sendDronesToAimedBlock() {
         if (this.minecraft == null || this.minecraft.player == null) return;
@@ -166,6 +161,7 @@ public final class CommandTabletScreen extends Screen {
         if (destination < 0 || destination >= brad.getPatrolWaypointCount()) return;
         run("move " + selectedId + " " + selectedWaypoint + " " + destination);
         selectedWaypoint = destination;
+        page = destination / 4;
         rebuild();
     }
 
@@ -180,33 +176,19 @@ public final class CommandTabletScreen extends Screen {
         }
     }
 
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
-        graphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xEE101820);
-        graphics.fill(left, top, left + PANEL_W, top + 30, 0xFF203746);
-        graphics.drawString(this.font, "MANTAH CORP  //  AUTONOMOUS SECURITY CONTROL", left + 12, top + 11, 0xFFE7F4FA, false);
-        graphics.drawString(this.font, "DEPLOYED BRAD-X UNITS", left + 12, top + 34, 0xFF8FD3E8, false);
-        graphics.drawString(this.font, "PATROL ROUTE EDITOR", left + 170, top + 31, 0xFF8FD3E8, false);
-        BradEntity selected = selectedBrad();
-        if (selected == null) {
-            graphics.drawString(this.font, "No owned BRAD-X units in range.", left + 170, top + 83, 0xFFFFC56E, false);
-            graphics.drawString(this.font, "Use a BRAD-X deployment beacon to deploy one.", left + 170, top + 98, 0xFFB8C6CE, false);
-        } else {
-            graphics.drawString(this.font, "Selected: #" + selected.getId() + "  |  " + selected.getOrderName()
-                    + "  |  Battery " + selected.getBatteryPercent() + "%", left + 170, top + 68, 0xFFE7F4FA, false);
-            graphics.drawString(this.font, "Route: " + selected.getPatrolName() + "  |  "
-                    + selected.getPatrolWaypointCount() + "/32 waypoints", left + 170, top + 181, 0xFFB8C6CE, false);
-        }
-        int droneCount = this.minecraft != null && this.minecraft.player != null
-                ? this.minecraft.player.level().getEntitiesOfClass(com.mantahcorp.technology.entity.CaptureDroneEntity.class,
-                    this.minecraft.player.getBoundingBox().inflate(128.0D, 64.0D, 128.0D),
-                    d -> this.minecraft.player.getUUID().equals(d.getOwnerUuid())).size() : 0;
-        graphics.drawString(this.font, "Owned containment drones nearby: " + droneCount,
-                left + 12, top + 216, 0xFFB8C6CE, false);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
+        int x=left, y=top;
+        g.fill(0,0,width,height,0x99000000);
+        g.fill(x,y,x+panelW,y+panelH,0xFF0D1922);
+        g.fill(x,y,x+panelW,y+28,0xFF203746);
+        g.fill(x,y,x+3,y+28,0xFF58DBE2);
+        g.drawString(font, patrol ? "PATROL   /   BRAD #"+selectedId : "MANTAH CORP   /   OPERATIONS", x+11,y+10,0xFFE7F4FA,false);
+        if (patrol) return;
+        String hint = brads.isEmpty() ? "Tranq requires a deployed BRAD-X" :
+                selectedId<0 ? "Tranq uses nearest charged BRAD-X" : "Tranq uses selected BRAD";
+        g.drawString(font,hint,x+11,y+61,0xFFFFC56E,false);
+        g.drawString(font,"UNIT ORDERS",x+11,y+125,0xFF80D6EC,false);
     }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 }

@@ -1,0 +1,14 @@
+{
+  "security_door.open": {
+    "subtitle": "subtitles.mantahcorptech.security_door.open",
+    "sounds": [{"name": "minecraft:block.iron_door.open", "type": "event"}]
+  },
+  "security_door.close": {
+    "subtitle": "subtitles.mantahcorptech.security_door.close",
+    "sounds": [{"name": "minecraft:block.iron_door.close", "type": "event"}]
+  },
+  "security_door.denied": {
+    "subtitle": "subtitles.mantahcorptech.security_door.denied",
+    "sounds": [{"name": "minecraft:block.note_block.bass", "type": "event"}]
+  }
+}

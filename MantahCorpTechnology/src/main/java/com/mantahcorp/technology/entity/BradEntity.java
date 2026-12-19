@@ -39,6 +39,13 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.brad.run");
     private static final RawAnimation SCAN = RawAnimation.begin().thenPlay("animation.brad.scan");
     private static final RawAnimation TRANQ = RawAnimation.begin().thenPlay("animation.brad.tranquilize");
+    private static final EntityDataAccessor<Boolean> FIRING = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.BOOLEAN);
+    private int flashTicks;
+
+    public boolean isFiring() {
+        return entityData.get(FIRING);
+    }
+
     private static final EntityDataAccessor<String> SYNC_ROUTE = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SYNC_ORDER = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SYNC_NAME = SynchedEntityData.defineId(BradEntity.class, EntityDataSerializers.STRING);
@@ -81,6 +88,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(FIRING, false);
         builder.define(SYNC_ROUTE, "");
         builder.define(SYNC_ORDER, Order.FOLLOW.name());
         builder.define(SYNC_NAME, "Unnamed Patrol");
@@ -110,7 +118,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
     public void setOwner(Player player) {
         this.ownerUuid = player.getUUID();
         this.entityData.set(SYNC_OWNER, this.ownerUuid.toString());
-        this.setCustomName(Component.literal("BRAD-X"));
+        this.setCustomName(Component.literal(unitName()));
         this.setCustomNameVisible(true);
     }
 
@@ -246,10 +254,18 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
             serverLevel.sendParticles(ParticleTypes.END_ROD,
                     target.getX(), target.getEyeY(), target.getZ(), 16, 0.35, 0.25, 0.35, 0.025);
         }
-        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // BRAD-X SCAN] " + JurassicRebornBridge.scanReport(target)));
+        issuer.sendSystemMessage(Component.literal("[MANTAH CORP // " + unitName() + " SCAN] " + JurassicRebornBridge.scanReport(target)));
     }
 
+    public boolean isElite() { return getType() == ModEntities.BRAD_X.get(); }
+
+    public String unitName() { return isElite() ? "BRAD-X" : "BRAD"; }
+
     public void commandSleep(LivingEntity target, Player issuer) {
+        if (!isElite()) {
+            issuer.sendSystemMessage(Component.literal("Standard BRADs scan dinosaurs. Select a BRAD-X for tranquilization."));
+            return;
+        }
         if (!JurassicRebornBridge.isDinosaur(target)) {
             issuer.sendSystemMessage(Component.literal("BRAD-X: No compatible dinosaur target."));
             return;
@@ -257,7 +273,6 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         this.orderedTargetUuid = target.getUUID();
         this.order = Order.SLEEP_TARGET;
         this.sleepOrderTicks = 0;
-        this.triggerAnim("action", "tranquilize");
         issuer.sendSystemMessage(Component.literal("BRAD-X: TRANQUILIZER ORDER RECEIVED. Moving to firing position."));
     }
 
@@ -266,6 +281,7 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
         super.tick();
         if (this.level().isClientSide() || !(this.level() instanceof ServerLevel serverLevel)) return;
 
+        if (flashTicks > 0 && --flashTicks == 0) entityData.set(FIRING, false);
         if (this.tickCount % 10 == 0) syncClientState();
         if (this.tickCount % 20 == 0 && this.order != Order.RETURN_TO_DOCK) {
             this.batteryTicks = Math.max(0, this.batteryTicks - 20);
@@ -426,6 +442,9 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
                     4, 0.06, 0.06, 0.06, 0.01);
         }
         if (this.sleepOrderTicks >= 24) {
+            flashTicks = 12;
+            entityData.set(FIRING, true);
+            this.triggerAnim("action", "tranquilize");
             renderTranquilizerShot(serverLevel, target);
             boolean applied = JurassicRebornBridge.tranquilize(target, 2_400);
             if (applied) {
@@ -446,7 +465,8 @@ public class BradEntity extends PathfinderMob implements GeoEntity {
 
     private void renderTranquilizerShot(ServerLevel serverLevel, LivingEntity target) {
         Vec3 forward = this.getLookAngle().normalize();
-        Vec3 muzzle = this.position().add(0.0D, this.getBbHeight() * 0.72D, 0.0D).add(forward.scale(0.55D));
+        Vec3 muzzle = this.position().add(0.0D, isElite() ? 2.47D : this.getBbHeight() * 0.72D, 0.0D)
+                .add(forward.scale(isElite() ? 0.70D : 0.55D));
         Vec3 impact = new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ());
         double distance = muzzle.distanceTo(impact);
         int steps = Math.max(6, Math.min(48, (int) Math.ceil(distance * 4.0D)));
